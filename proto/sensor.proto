@@ -1,0 +1,28 @@
+syntax = "proto3";
+package sensor;
+
+message SensorScanRequest {}
+
+message DiscoveredSensor {
+  string address = 1;
+  string name = 2;
+}
+
+message SensorScanResponse {
+  repeated DiscoveredSensor sensor = 1;
+}
+
+message SensorConnectRequest {
+  DiscoveredSensor sensor = 1;
+}
+
+message SensorConnectResponse {
+  bool success = 1;
+}
+
+
+service Sensor {
+  rpc StartScan(SensorScanRequest) returns (SensorScanResponse);
+  rpc SensorConnect(SensorConnectRequest) returns (SensorConnectResponse);
+  rpc SensorDisconnect(SensorConnectRequest) returns (SensorConnectResponse);
+}
