@@ -11,6 +11,10 @@ use crate::sensor::DiscoveredSensor;
 
 const CADENCE_SERVICE_UUID: Uuid = uuid_from_u16(0x1816);
 
+// scan_for_sensors scans for sensors and returns a vector of DiscoveredSensors.
+// it uses the btleplug library to scan for sensors and filters out any peripherals that don't have the CADENCE_SERVICE_UUID.
+// it then creates a DiscoveredSensor for each peripheral and adds it to the discovered_sensors vector.
+// it returns the discovered_sensors vector.
 pub async fn scan_for_sensors() -> anyhow::Result<Vec<DiscoveredSensor>> {
     log::info!("Scanning for sensors...");
     let mut discovered_sensors: Vec<DiscoveredSensor> = Vec::new();
@@ -37,32 +41,23 @@ pub async fn scan_for_sensors() -> anyhow::Result<Vec<DiscoveredSensor>> {
             log::error!("->>> BLE peripheral devices were not found, sorry. Exiting...");
         } else {
             for peripheral in peripherals {
-                // Make sure we can access the peripheral properties
-                let properties = match peripheral.properties().await {
-                    Ok(props) => props,
-                    Err(_) => continue,
-                };
+                // Make sue we can access the peripheral properties
+                let properties = peripheral.properties().await?.unwrap();
+                let address = properties.address;
+                let name = properties.local_name.unwrap();
+                let services = properties.services;
 
                 // Make sure the peripheral has the CADENCE_SERVICE_UUID
                 // If not, skip it
-                if !properties
-                    .clone()
-                    .unwrap()
-                    .services
-                    .contains(&CADENCE_SERVICE_UUID)
-                {
+                if !services.contains(&CADENCE_SERVICE_UUID) {
                     continue;
                 }
 
-                log::info!(
-                    "Peripheral {:?} - {:?} added",
-                    properties.clone().unwrap().local_name.unwrap(),
-                    properties.clone().unwrap().address
-                );
+                log::info!("Peripheral {:?} - {:?} added", name, address);
 
                 discovered_sensors.push(DiscoveredSensor {
-                    address: properties.clone().unwrap().address.to_string(),
-                    name: properties.clone().unwrap().local_name.unwrap(),
+                    address: address.to_string(),
+                    name: name,
                 });
             }
         }
@@ -72,25 +67,20 @@ pub async fn scan_for_sensors() -> anyhow::Result<Vec<DiscoveredSensor>> {
     Ok(discovered_sensors)
 }
 
+// utility function to get a peripheral by its address and avoid all the boilerplate code.
 pub async fn get_peripheral_by_address(
-    address: String,
+    address: &str,
 ) -> anyhow::Result<btleplug::platform::Peripheral> {
     let manager = Manager::new().await?;
     let adapter_list = manager.adapters().await?;
 
     for adapter in adapter_list.iter() {
-        let sensor_address = BDAddr::from_str_delim(address.as_str()).unwrap();
+        let sensor_address = BDAddr::from_str_delim(address).unwrap();
         log::info!("Connecting to {:?}", sensor_address);
         let peripherals = adapter.peripherals().await?;
         for peripheral in peripherals {
-            let properties = peripheral.properties().await?;
-            if properties
-                .clone()
-                .clone()
-                .unwrap()
-                .address
-                .eq(&sensor_address)
-            {
+            let address = peripheral.properties().await?.unwrap().address;
+            if address.eq(&sensor_address) {
                 return Ok(peripheral);
             }
         }
@@ -99,12 +89,14 @@ pub async fn get_peripheral_by_address(
     Err(anyhow::anyhow!("Peripheral not found"))
 }
 
+// connect_to_sensor connects to a sensor and returns a Peripheral.
 pub async fn connect_to_sensor(
-    sensor: DiscoveredSensor,
+    sensor: &DiscoveredSensor,
 ) -> anyhow::Result<btleplug::platform::Peripheral> {
     log::info!("Connecting to {:?}", sensor.address);
+    let address = &sensor.address;
     for i in 0..10 {
-        let peripheral = get_peripheral_by_address(sensor.clone().address).await?;
+        let peripheral = get_peripheral_by_address(address).await?;
         match peripheral.connect().await {
             Ok(_) => {
                 log::info!("Connected to {:?} successfully", sensor.address);
@@ -121,19 +113,19 @@ pub async fn connect_to_sensor(
     Err(anyhow::anyhow!("Peripheral not found"))
 }
 
-pub async fn disconnect_from_sensor(sensor: DiscoveredSensor) -> anyhow::Result<bool> {
+// disconnect_from_sensor disconnects from a sensor and returns a boolean indicating whether the disconnection was successful.
+// disconnects from the sensor and removes it from the PERIPHERAL_MANAGER.
+pub async fn disconnect_from_sensor(sensor: &DiscoveredSensor) -> anyhow::Result<bool> {
     log::info!("Disconnecting from {:?}", sensor.address);
-    let Some(peripheral) = PERIPHERAL_MANAGER.get(sensor.clone().address).await else {
+    let address = &sensor.address;
+    let Some(peripheral) = PERIPHERAL_MANAGER.get(address).await else {
         log::error!("Peripheral not found");
         return Err(anyhow::anyhow!("Peripheral not found"));
     };
     for i in 0..10 {
         match peripheral.disconnect().await {
             Ok(_) => {
-                log::info!(
-                    "Disconnected from {:?} successfully",
-                    sensor.clone().address
-                );
+                log::info!("Disconnected from {:?} successfully", address);
                 return Ok(true);
             }
             Err(err) => {

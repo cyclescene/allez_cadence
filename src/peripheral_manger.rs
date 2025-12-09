@@ -4,6 +4,9 @@ use once_cell::sync::Lazy;
 use std::collections::HashMap;
 use tokio::sync::Mutex;
 
+// PeripheralManager is a wrapper around a HashMap that stores connected peripherals.
+// It provides methods to store, retrieve, and remove peripherals from the HashMap.
+// keeps connected peripherals in memory.
 pub struct PeripheralManager {
     connected: Mutex<HashMap<String, Peripheral>>,
 }
@@ -20,15 +23,27 @@ impl PeripheralManager {
         map.insert(peripheral.address().to_string(), peripheral);
     }
 
-    pub async fn get(&self, address: String) -> Option<Peripheral> {
+    pub async fn get(&self, address: &str) -> Option<Peripheral> {
         let map = self.connected.lock().await;
-        map.get(&address).cloned()
+        map.get(address).cloned()
     }
 
-    pub async fn remove(&self, address: String) {
+    pub async fn remove(&self, address: &str) {
         let mut map = self.connected.lock().await;
-        map.remove(&address);
+        map.remove(address);
+    }
+
+    // disconnect_all disconnects all connected peripherals.
+    // it iterates over the connected peripherals and disconnects each one.
+    pub async fn disconnect_all(&self) {
+        let mut map = self.connected.lock().await;
+        for (address, peripheral) in map.drain() {
+            log::info!("Disconnecting from {:?}", address);
+            let _ = peripheral.disconnect().await.unwrap();
+        }
     }
 }
 
+// PERIPHERAL_MANAGER is a static instance of PeripheralManager that is lazily initialized.
+// singleton pattern for PeripheralManager.
 pub static PERIPHERAL_MANAGER: Lazy<PeripheralManager> = Lazy::new(|| PeripheralManager::new());

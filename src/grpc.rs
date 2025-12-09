@@ -40,16 +40,11 @@ impl Sensor for SensorService {
         request: Request<SensorConnectRequest>,
     ) -> Result<Response<SensorConnectResponse>, Status> {
         let request = request.into_inner();
-        log::info!(
-            "Connecting to sensor {:?}",
-            request.sensor.clone().unwrap().address
-        );
-        match ble::connect_to_sensor(request.sensor.clone().unwrap()).await {
+        let sensor = request.sensor.unwrap();
+        log::info!("Connecting to sensor {:?}", sensor.address);
+        match ble::connect_to_sensor(&sensor).await {
             Ok(p) => {
-                log::info!(
-                    "Connected to sensor {:?}",
-                    request.clone().sensor.unwrap().address
-                );
+                log::info!("Connected to sensor {:?}", sensor.address);
                 PERIPHERAL_MANAGER.store(p).await;
                 let response = SensorConnectResponse { success: true };
                 Ok(Response::new(response))
@@ -66,19 +61,12 @@ impl Sensor for SensorService {
         request: Request<SensorConnectRequest>,
     ) -> Result<Response<SensorConnectResponse>, Status> {
         let request = request.into_inner();
-        log::info!(
-            "Disconnecting from sensor {:?}",
-            request.sensor.clone().unwrap().address
-        );
-        match ble::disconnect_from_sensor(request.sensor.clone().unwrap()).await {
+        let sensor = request.sensor.unwrap();
+        log::info!("Disconnecting from sensor {:?}", sensor.address);
+        match ble::disconnect_from_sensor(&sensor).await {
             Ok(_) => {
-                log::info!(
-                    "Disconnected from sensor {:?}",
-                    request.clone().sensor.unwrap().address
-                );
-                PERIPHERAL_MANAGER
-                    .remove(request.clone().sensor.unwrap().address)
-                    .await;
+                log::info!("Disconnected from sensor {:?}", sensor.address);
+                PERIPHERAL_MANAGER.remove(&sensor.address).await;
                 let response = SensorConnectResponse { success: true };
                 Ok(Response::new(response))
             }
@@ -90,6 +78,7 @@ impl Sensor for SensorService {
     }
 }
 
+// start_server starts the server and listens on port 50051.
 pub async fn start_server() -> Result<(), anyhow::Error> {
     log::info!("Starting server...");
     let addr = "[::1]:50051".parse()?;
