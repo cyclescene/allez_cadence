@@ -1,48 +1,57 @@
+use crate::{config::write_config_file, sensor::Speed};
+use btleplug::api::ValueNotification;
 use std::collections::HashMap;
-use std::sync::Arc;
-use tokio::sync::RwLock;
-use crate::api::ValueNotification;
+use tokio::sync::Mutex;
 
-#[derive(Clone, Debug)]
-pub struct MeasurementData {
-    pub address: String,
-    pub circumference: f64,
-    pub last_rotation_count: u32,
-    pub speeds: Vec<f64>,
+const FALLBACK_CIRCUMFERENCE: f64 = 2.1;
+
+#[derive(Default)]
+pub struct LastEvent {
+    cumulative_wheel_revolutions: u32,
+    last_wheel_event_time: u16,
 }
 
-impl MeasurementData {
-    pub fn new(address: String) -> Self {
-        Self {
-            address,
-            circumference: 2.1,  // Default circumference in meters
-            last_rotation_count: 0,
-            speeds: Vec::new(),
-        }
-    }
+#[derive(Default)]
+pub struct SensorMeasurement {
+    pub last_event: LastEvent,
+    pub speed: f64,
+    pub circumference: f64,
 }
 
 pub struct MeasurementTracker {
-    measurements: Arc<RwLock<HashMap<String, MeasurementData>>>,
+    measurements: Mutex<HashMap<String, SensorMeasurement>>,
 }
 
 impl MeasurementTracker {
     pub fn new() -> Self {
         Self {
-            measurements: Arc::new(RwLock::new(HashMap::new())),
+            measurements: Mutex::new(HashMap::new()),
         }
     }
 
     pub async fn store(&self, address: &str) {
-        let mut measurements = self.measurements.write().await;
-        measurements.insert(address.to_string(), MeasurementData::new(address.to_string()));
+        let mut measurements = self.measurements.lock().await;
+        measurements.insert(
+            address.to_string(),
+            SensorMeasurement {
+                last_event: LastEvent::default(),
+                speed: 0.0,
+                circumference: FALLBACK_CIRCUMFERENCE,
+            },
+        );
     }
 
     pub async fn update_circumference(&self, address: &str, circumference: f64) {
-        let mut measurements = self.measurements.write().await;
+        let mut measurements = self.measurements.lock().await;
         if let Some(data) = measurements.get_mut(address) {
             data.circumference = circumference;
         }
+        let _ = write_config_file(address, circumference).await;
+    }
+
+    pub async fn update(&self, address: &str, latest_measurement: SensorMeasurement) {
+        let mut measurements = self.measurements.lock().await;
+        measurements.insert(address.to_string(), latest_measurement);
     }
 
     pub async fn calculate_speed_and_update(
@@ -50,62 +59,88 @@ impl MeasurementTracker {
         address: &str,
         data: &ValueNotification,
     ) -> Option<f64> {
-        let mut measurements = self.measurements.write().await;
+        let map = self.measurements.lock().await;
+        let last_measurement = map.get(address)?;
+        let circumference = last_measurement.circumference;
+        let last_event = &last_measurement.last_event;
 
-        if let Some(measurement) = measurements.get_mut(address) {
-            // Parse rotation count from notification data
-            if data.value.len() >= 2 {
-                let rotation_count = u16::from_le_bytes([data.value[0], data.value[1]]) as u32;
-
-                if measurement.last_rotation_count > 0 {
-                    let rotation_diff = rotation_count.saturating_sub(measurement.last_rotation_count);
-
-                    if rotation_diff > 0 {
-                        let distance = (rotation_diff as f64) * measurement.circumference;
-                        // Assuming notifications come roughly every second
-                        let speed_mps = distance;  // meters per second
-                        let speed_kmh = speed_mps * 3.6;  // Convert to km/h
-
-                        measurement.speeds.push(speed_kmh);
-                        // Keep only last 10 speeds for averaging
-                        if measurement.speeds.len() > 10 {
-                            measurement.speeds.remove(0);
-                        }
-
-                        measurement.last_rotation_count = rotation_count;
-                        return Some(speed_kmh);
-                    }
-                } else {
-                    measurement.last_rotation_count = rotation_count;
-                }
-            }
+        let wheel_speed_mode = data.value[0] == 1;
+        if !wheel_speed_mode {
+            log::error!("Wrong mode");
+            return None;
         }
 
-        None
+        let is_seven_bytes = data.value.len() == 7;
+        if !is_seven_bytes {
+            log::error!("Invalid data length");
+            return None;
+        }
+
+        let cumulative_wheel_revolutions = u32::from_le_bytes(data.value[1..5].try_into().unwrap());
+        let last_wheel_event_time = u16::from_le_bytes(data.value[5..7].try_into().unwrap());
+
+        let revoultion_delta =
+            cumulative_wheel_revolutions - last_event.cumulative_wheel_revolutions;
+
+        let mut time_delta = last_wheel_event_time as i32 - last_event.last_wheel_event_time as i32;
+        if time_delta < 0 {
+            time_delta += 65536;
+        }
+
+        let time_delta = time_delta as f64 / 1024.0;
+
+        drop(map);
+
+        if time_delta == 0.0 {
+            self.update(
+                address,
+                SensorMeasurement {
+                    last_event: LastEvent {
+                        cumulative_wheel_revolutions,
+                        last_wheel_event_time,
+                    },
+                    speed: 0.0,
+                    circumference,
+                },
+            )
+            .await;
+            return Some(0.0);
+        }
+
+        let distance_meters = revoultion_delta as f64 * circumference;
+        let speed_mps = distance_meters / time_delta;
+        let speed_kmh = speed_mps * 3.6;
+
+        self.update(
+            address,
+            SensorMeasurement {
+                last_event: LastEvent {
+                    cumulative_wheel_revolutions,
+                    last_wheel_event_time,
+                },
+                speed: speed_kmh,
+                circumference,
+            },
+        )
+        .await;
+
+        Some(speed_kmh)
     }
 
-    pub async fn get_speeds(&self) -> Vec<f64> {
-        let measurements = self.measurements.read().await;
-        let mut all_speeds = Vec::new();
-
-        for measurement in measurements.values() {
-            if let Some(&last_speed) = measurement.speeds.last() {
-                all_speeds.push(last_speed);
-            }
-        }
-
-        all_speeds
+    pub async fn get_speeds(&self) -> Vec<Speed> {
+        let measurements = self.measurements.lock().await;
+        measurements
+            .iter()
+            .map(|(a, m)| Speed {
+                address: a.clone(),
+                speed: m.speed,
+            })
+            .collect()
     }
 
     pub async fn clear_all(&self) {
-        let mut measurements = self.measurements.write().await;
-        measurements.clear();
-    }
-}
-
-impl Default for MeasurementTracker {
-    fn default() -> Self {
-        Self::new()
+        let mut measurements = self.measurements.lock().await;
+        measurements.clear()
     }
 }
 
