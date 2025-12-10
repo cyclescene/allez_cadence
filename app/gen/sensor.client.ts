@@ -4,6 +4,13 @@
 import type { RpcTransport } from "@protobuf-ts/runtime-rpc";
 import type { ServiceInfo } from "@protobuf-ts/runtime-rpc";
 import { Sensor } from "./sensor";
+import type { StopSubscriptionResponse } from "./sensor";
+import type { StopSubscriptionRequest } from "./sensor";
+import type { SpeedSubscriptionResponse } from "./sensor";
+import type { SpeedSubscriptionRequest } from "./sensor";
+import type { ServerStreamingCall } from "@protobuf-ts/runtime-rpc";
+import type { SetCircumferenceResponse } from "./sensor";
+import type { SetCircumferenceRequest } from "./sensor";
 import type { SensorConnectResponse } from "./sensor";
 import type { SensorConnectRequest } from "./sensor";
 import { stackIntercept } from "@protobuf-ts/runtime-rpc";
@@ -27,6 +34,18 @@ export interface ISensorClient {
      * @generated from protobuf rpc: SensorDisconnect
      */
     sensorDisconnect(input: SensorConnectRequest, options?: RpcOptions): UnaryCall<SensorConnectRequest, SensorConnectResponse>;
+    /**
+     * @generated from protobuf rpc: SetCircumference
+     */
+    setCircumference(input: SetCircumferenceRequest, options?: RpcOptions): UnaryCall<SetCircumferenceRequest, SetCircumferenceResponse>;
+    /**
+     * @generated from protobuf rpc: SpeedSubscription
+     */
+    speedSubscription(input: SpeedSubscriptionRequest, options?: RpcOptions): ServerStreamingCall<SpeedSubscriptionRequest, SpeedSubscriptionResponse>;
+    /**
+     * @generated from protobuf rpc: StopSubscription
+     */
+    stopSubscription(input: StopSubscriptionRequest, options?: RpcOptions): UnaryCall<StopSubscriptionRequest, StopSubscriptionResponse>;
 }
 /**
  * @generated from protobuf service sensor.Sensor
@@ -57,5 +76,26 @@ export class SensorClient implements ISensorClient, ServiceInfo {
     sensorDisconnect(input: SensorConnectRequest, options?: RpcOptions): UnaryCall<SensorConnectRequest, SensorConnectResponse> {
         const method = this.methods[2], opt = this._transport.mergeOptions(options);
         return stackIntercept<SensorConnectRequest, SensorConnectResponse>("unary", this._transport, method, opt, input);
+    }
+    /**
+     * @generated from protobuf rpc: SetCircumference
+     */
+    setCircumference(input: SetCircumferenceRequest, options?: RpcOptions): UnaryCall<SetCircumferenceRequest, SetCircumferenceResponse> {
+        const method = this.methods[3], opt = this._transport.mergeOptions(options);
+        return stackIntercept<SetCircumferenceRequest, SetCircumferenceResponse>("unary", this._transport, method, opt, input);
+    }
+    /**
+     * @generated from protobuf rpc: SpeedSubscription
+     */
+    speedSubscription(input: SpeedSubscriptionRequest, options?: RpcOptions): ServerStreamingCall<SpeedSubscriptionRequest, SpeedSubscriptionResponse> {
+        const method = this.methods[4], opt = this._transport.mergeOptions(options);
+        return stackIntercept<SpeedSubscriptionRequest, SpeedSubscriptionResponse>("serverStreaming", this._transport, method, opt, input);
+    }
+    /**
+     * @generated from protobuf rpc: StopSubscription
+     */
+    stopSubscription(input: StopSubscriptionRequest, options?: RpcOptions): UnaryCall<StopSubscriptionRequest, StopSubscriptionResponse> {
+        const method = this.methods[5], opt = this._transport.mergeOptions(options);
+        return stackIntercept<StopSubscriptionRequest, StopSubscriptionResponse>("unary", this._transport, method, opt, input);
     }
 }

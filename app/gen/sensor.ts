@@ -56,6 +56,69 @@ export interface SensorConnectResponse {
      */
     success: boolean;
 }
+/**
+ * @generated from protobuf message sensor.SetCircumferenceRequest
+ */
+export interface SetCircumferenceRequest {
+    /**
+     * @generated from protobuf field: string address = 1
+     */
+    address: string;
+    /**
+     * @generated from protobuf field: float circumference = 2
+     */
+    circumference: number;
+}
+/**
+ * @generated from protobuf message sensor.SetCircumferenceResponse
+ */
+export interface SetCircumferenceResponse {
+    /**
+     * @generated from protobuf field: bool success = 1
+     */
+    success: boolean;
+}
+/**
+ * @generated from protobuf message sensor.Speed
+ */
+export interface Speed {
+    /**
+     * @generated from protobuf field: string address = 1
+     */
+    address: string;
+    /**
+     * @generated from protobuf field: double speed = 2
+     */
+    speed: number;
+}
+/**
+ * @generated from protobuf message sensor.SpeedSubscriptionRequest
+ */
+export interface SpeedSubscriptionRequest {
+}
+/**
+ * @generated from protobuf message sensor.SpeedSubscriptionResponse
+ */
+export interface SpeedSubscriptionResponse {
+    /**
+     * @generated from protobuf field: repeated sensor.Speed speed = 1
+     */
+    speed: Speed[];
+}
+/**
+ * @generated from protobuf message sensor.StopSubscriptionRequest
+ */
+export interface StopSubscriptionRequest {
+}
+/**
+ * @generated from protobuf message sensor.StopSubscriptionResponse
+ */
+export interface StopSubscriptionResponse {
+    /**
+     * @generated from protobuf field: bool success = 1
+     */
+    success: boolean;
+}
 // @generated message type with reflection information, may provide speed optimized methods
 class SensorScanRequest$Type extends MessageType<SensorScanRequest> {
     constructor() {
@@ -289,11 +352,341 @@ class SensorConnectResponse$Type extends MessageType<SensorConnectResponse> {
  * @generated MessageType for protobuf message sensor.SensorConnectResponse
  */
 export const SensorConnectResponse = new SensorConnectResponse$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class SetCircumferenceRequest$Type extends MessageType<SetCircumferenceRequest> {
+    constructor() {
+        super("sensor.SetCircumferenceRequest", [
+            { no: 1, name: "address", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 2, name: "circumference", kind: "scalar", T: 2 /*ScalarType.FLOAT*/ }
+        ]);
+    }
+    create(value?: PartialMessage<SetCircumferenceRequest>): SetCircumferenceRequest {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.address = "";
+        message.circumference = 0;
+        if (value !== undefined)
+            reflectionMergePartial<SetCircumferenceRequest>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: SetCircumferenceRequest): SetCircumferenceRequest {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string address */ 1:
+                    message.address = reader.string();
+                    break;
+                case /* float circumference */ 2:
+                    message.circumference = reader.float();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: SetCircumferenceRequest, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string address = 1; */
+        if (message.address !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.address);
+        /* float circumference = 2; */
+        if (message.circumference !== 0)
+            writer.tag(2, WireType.Bit32).float(message.circumference);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message sensor.SetCircumferenceRequest
+ */
+export const SetCircumferenceRequest = new SetCircumferenceRequest$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class SetCircumferenceResponse$Type extends MessageType<SetCircumferenceResponse> {
+    constructor() {
+        super("sensor.SetCircumferenceResponse", [
+            { no: 1, name: "success", kind: "scalar", T: 8 /*ScalarType.BOOL*/ }
+        ]);
+    }
+    create(value?: PartialMessage<SetCircumferenceResponse>): SetCircumferenceResponse {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.success = false;
+        if (value !== undefined)
+            reflectionMergePartial<SetCircumferenceResponse>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: SetCircumferenceResponse): SetCircumferenceResponse {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* bool success */ 1:
+                    message.success = reader.bool();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: SetCircumferenceResponse, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* bool success = 1; */
+        if (message.success !== false)
+            writer.tag(1, WireType.Varint).bool(message.success);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message sensor.SetCircumferenceResponse
+ */
+export const SetCircumferenceResponse = new SetCircumferenceResponse$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class Speed$Type extends MessageType<Speed> {
+    constructor() {
+        super("sensor.Speed", [
+            { no: 1, name: "address", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 2, name: "speed", kind: "scalar", T: 1 /*ScalarType.DOUBLE*/ }
+        ]);
+    }
+    create(value?: PartialMessage<Speed>): Speed {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.address = "";
+        message.speed = 0;
+        if (value !== undefined)
+            reflectionMergePartial<Speed>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: Speed): Speed {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string address */ 1:
+                    message.address = reader.string();
+                    break;
+                case /* double speed */ 2:
+                    message.speed = reader.double();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: Speed, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string address = 1; */
+        if (message.address !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.address);
+        /* double speed = 2; */
+        if (message.speed !== 0)
+            writer.tag(2, WireType.Bit64).double(message.speed);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message sensor.Speed
+ */
+export const Speed = new Speed$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class SpeedSubscriptionRequest$Type extends MessageType<SpeedSubscriptionRequest> {
+    constructor() {
+        super("sensor.SpeedSubscriptionRequest", []);
+    }
+    create(value?: PartialMessage<SpeedSubscriptionRequest>): SpeedSubscriptionRequest {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        if (value !== undefined)
+            reflectionMergePartial<SpeedSubscriptionRequest>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: SpeedSubscriptionRequest): SpeedSubscriptionRequest {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: SpeedSubscriptionRequest, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message sensor.SpeedSubscriptionRequest
+ */
+export const SpeedSubscriptionRequest = new SpeedSubscriptionRequest$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class SpeedSubscriptionResponse$Type extends MessageType<SpeedSubscriptionResponse> {
+    constructor() {
+        super("sensor.SpeedSubscriptionResponse", [
+            { no: 1, name: "speed", kind: "message", repeat: 2 /*RepeatType.UNPACKED*/, T: () => Speed }
+        ]);
+    }
+    create(value?: PartialMessage<SpeedSubscriptionResponse>): SpeedSubscriptionResponse {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.speed = [];
+        if (value !== undefined)
+            reflectionMergePartial<SpeedSubscriptionResponse>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: SpeedSubscriptionResponse): SpeedSubscriptionResponse {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* repeated sensor.Speed speed */ 1:
+                    message.speed.push(Speed.internalBinaryRead(reader, reader.uint32(), options));
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: SpeedSubscriptionResponse, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* repeated sensor.Speed speed = 1; */
+        for (let i = 0; i < message.speed.length; i++)
+            Speed.internalBinaryWrite(message.speed[i], writer.tag(1, WireType.LengthDelimited).fork(), options).join();
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message sensor.SpeedSubscriptionResponse
+ */
+export const SpeedSubscriptionResponse = new SpeedSubscriptionResponse$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class StopSubscriptionRequest$Type extends MessageType<StopSubscriptionRequest> {
+    constructor() {
+        super("sensor.StopSubscriptionRequest", []);
+    }
+    create(value?: PartialMessage<StopSubscriptionRequest>): StopSubscriptionRequest {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        if (value !== undefined)
+            reflectionMergePartial<StopSubscriptionRequest>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: StopSubscriptionRequest): StopSubscriptionRequest {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: StopSubscriptionRequest, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message sensor.StopSubscriptionRequest
+ */
+export const StopSubscriptionRequest = new StopSubscriptionRequest$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class StopSubscriptionResponse$Type extends MessageType<StopSubscriptionResponse> {
+    constructor() {
+        super("sensor.StopSubscriptionResponse", [
+            { no: 1, name: "success", kind: "scalar", T: 8 /*ScalarType.BOOL*/ }
+        ]);
+    }
+    create(value?: PartialMessage<StopSubscriptionResponse>): StopSubscriptionResponse {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.success = false;
+        if (value !== undefined)
+            reflectionMergePartial<StopSubscriptionResponse>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: StopSubscriptionResponse): StopSubscriptionResponse {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* bool success */ 1:
+                    message.success = reader.bool();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: StopSubscriptionResponse, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* bool success = 1; */
+        if (message.success !== false)
+            writer.tag(1, WireType.Varint).bool(message.success);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message sensor.StopSubscriptionResponse
+ */
+export const StopSubscriptionResponse = new StopSubscriptionResponse$Type();
 /**
  * @generated ServiceType for protobuf service sensor.Sensor
  */
 export const Sensor = new ServiceType("sensor.Sensor", [
     { name: "StartScan", options: {}, I: SensorScanRequest, O: SensorScanResponse },
     { name: "SensorConnect", options: {}, I: SensorConnectRequest, O: SensorConnectResponse },
-    { name: "SensorDisconnect", options: {}, I: SensorConnectRequest, O: SensorConnectResponse }
+    { name: "SensorDisconnect", options: {}, I: SensorConnectRequest, O: SensorConnectResponse },
+    { name: "SetCircumference", options: {}, I: SetCircumferenceRequest, O: SetCircumferenceResponse },
+    { name: "SpeedSubscription", serverStreaming: true, options: {}, I: SpeedSubscriptionRequest, O: SpeedSubscriptionResponse },
+    { name: "StopSubscription", options: {}, I: StopSubscriptionRequest, O: StopSubscriptionResponse }
 ]);

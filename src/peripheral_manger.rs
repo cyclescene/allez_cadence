@@ -18,14 +18,20 @@ impl PeripheralManager {
         }
     }
 
-    pub async fn store(&self, peripheral: Peripheral) {
+    pub async fn store(&self, peripheral: &Peripheral) {
+        let address = peripheral.address().to_string();
         let mut map = self.connected.lock().await;
-        map.insert(peripheral.address().to_string(), peripheral);
+        map.insert(address, peripheral.clone());
     }
 
     pub async fn get(&self, address: &str) -> Option<Peripheral> {
         let map = self.connected.lock().await;
         map.get(address).cloned()
+    }
+
+    pub async fn get_all_addresses(&self) -> Vec<String> {
+        let map = self.connected.lock().await;
+        map.keys().cloned().collect()
     }
 
     pub async fn remove(&self, address: &str) {

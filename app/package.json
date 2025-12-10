@@ -32,6 +32,7 @@
 		"@grpc/grpc-js": "^1.14.2",
 		"@protobuf-ts/grpc-transport": "^2.11.1",
 		"@protobuf-ts/runtime": "^2.11.1",
-		"@protobuf-ts/runtime-rpc": "^2.11.1"
+		"@protobuf-ts/runtime-rpc": "^2.11.1",
+		"sveltekit-sse": "^0.14.3"
 	}
 }

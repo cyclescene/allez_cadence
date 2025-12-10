@@ -1,4 +1,5 @@
-use btleplug::api::BDAddr;
+use btleplug::api::{BDAddr, CharPropFlags};
+use futures::StreamExt;
 use std::time::Duration;
 use tokio::time;
 
@@ -6,10 +7,12 @@ use btleplug::api::{Central, Manager as _, Peripheral, ScanFilter, bleuuid::uuid
 use btleplug::platform::Manager;
 use uuid::Uuid;
 
+use crate::measurement_tracker::MEASUREMENT_TRACKER;
 use crate::peripheral_manger::PERIPHERAL_MANAGER;
 use crate::sensor::DiscoveredSensor;
 
 const CADENCE_SERVICE_UUID: Uuid = uuid_from_u16(0x1816);
+const NOTIFY_CHARACTERISTIC_UUID: Uuid = uuid_from_u16(0x2a5b);
 
 // scan_for_sensors scans for sensors and returns a vector of DiscoveredSensors.
 // it uses the btleplug library to scan for sensors and filters out any peripherals that don't have the CADENCE_SERVICE_UUID.
@@ -137,4 +140,196 @@ pub async fn disconnect_from_sensor(sensor: &DiscoveredSensor) -> anyhow::Result
     }
     log::error!("Peripheral not found");
     Err(anyhow::anyhow!("Peripheral not found"))
+}
+
+pub async fn start_subscription(address: &str) -> anyhow::Result<()> {
+    log::info!("Starting subscription for {:?}", address);
+    let peripheral = PERIPHERAL_MANAGER.get(address).await.unwrap();
+
+    for i in 0..10 {
+        match peripheral.discover_services().await {
+            Ok(_) => {
+                log::info!("Discovered services for {:?} successfully", address);
+                time::sleep(Duration::from_millis(500)).await;
+                break;
+            }
+            Err(err) => {
+                log::error!("Discovery attempt {} failed: {}", i + 1, err);
+                time::sleep(Duration::from_millis(500)).await;
+                continue;
+            }
+        }
+    }
+
+    for characteristic in peripheral.characteristics() {
+        if characteristic.uuid == NOTIFY_CHARACTERISTIC_UUID
+            && characteristic.properties.contains(CharPropFlags::NOTIFY)
+        {
+            log::info!("Subscribing to characteristic {:?}", characteristic.uuid);
+            peripheral.subscribe(&characteristic).await?;
+            log::info!("Subscribed to characteristic {:?}", characteristic.uuid);
+
+            match peripheral.notifications().await {
+                Ok(notification_stream) => {
+                    log::info!("New notification");
+                    let mut notification_stream = notification_stream;
+                    log::info!("Receiving notifications...");
+                    MEASUREMENT_TRACKER.store(&address.to_string()).await;
+                    while let Some(data) = notification_stream.next().await {
+                        MEASUREMENT_TRACKER
+                            .calculate_speed_and_update(address, &data)
+                            .await;
+                    }
+                }
+                Err(e) => {
+                    log::error!("Error getting notifications: {:?}", e);
+                }
+            }
+        }
+    }
+
+    Ok(())
+}
+
+pub async fn stop_subscription(address: &str) -> anyhow::Result<()> {
+    log::info!("Stopping subscription for {:?}", address);
+    let peripheral = PERIPHERAL_MANAGER.get(address).await.unwrap();
+    let is_connected = peripheral.is_connected().await?;
+    if is_connected {
+        for characteristic in peripheral.characteristics() {
+            if characteristic.uuid == NOTIFY_CHARACTERISTIC_UUID {
+                log::info!(
+                    "Unsubscribing from characteristic {:?}",
+                    characteristic.uuid
+                );
+                match peripheral.unsubscribe(&characteristic).await {
+                    Ok(_) => {
+                        log::info!("Unsubscribed from characteristic {:?}", characteristic.uuid);
+                    }
+                    Err(err) => {
+                        log::error!(
+                            "Error unsubscribing from characteristic {:?}: {:?}",
+                            characteristic.uuid,
+                            err
+                        );
+                    }
+                }
+            }
+        }
+    } else {
+        return Err(anyhow::anyhow!("Peripheral not connected"));
+    }
+    Ok(())
+}
+
+// exploratory function to stream notifications from a peripheral.
+pub async fn _stream_notify() -> anyhow::Result<()> {
+    let manager = Manager::new().await?;
+    let adapter_list = manager.adapters().await?;
+    if adapter_list.is_empty() {
+        log::error!("No Bluetooth adapters found");
+    }
+    for adapater in adapter_list {
+        log::info!("Starting scan on {}...", adapater.adapter_info().await?);
+        adapater
+            .start_scan(ScanFilter {
+                services: vec![CADENCE_SERVICE_UUID],
+            })
+            .await
+            .expect("Can't scan BLE adapter for connected devices...");
+        time::sleep(Duration::from_secs(3)).await;
+        adapater.stop_scan().await?;
+        time::sleep(Duration::from_secs(3)).await;
+        let peripherals = adapater.peripherals().await?;
+        if peripherals.is_empty() {
+            log::error!("->>> BLE peripheral devices were not found, sorry. Exiting...");
+        } else {
+            for peripheral in peripherals {
+                let props = peripheral.properties().await?.unwrap();
+                let address = props.address;
+                let name = props.local_name.unwrap();
+                let services = props.services;
+
+                if !services.contains(&CADENCE_SERVICE_UUID) {
+                    continue;
+                }
+
+                log::info!(
+                    "Cadence Sensor found: Name {:?} - Address {:?} added",
+                    name,
+                    address
+                );
+
+                // Connect to the peripheral
+                for i in 0..10 {
+                    match peripheral.connect().await {
+                        Ok(_) => {
+                            log::info!("Connected to {:?} successfully", address);
+                            time::sleep(Duration::from_millis(500)).await;
+                            break;
+                        }
+                        Err(err) => {
+                            log::error!("Connection attempt {} failed: {}", i + 1, err);
+                            time::sleep(Duration::from_millis(500)).await;
+                            continue;
+                        }
+                    }
+                }
+
+                let is_connected = peripheral.is_connected().await?;
+
+                if is_connected {
+                    log::info!("Connected to {:?} successfully", address);
+                    for i in 0..10 {
+                        match peripheral.discover_services().await {
+                            Ok(_) => {
+                                log::info!("Discovered services for {:?} successfully", address);
+                                time::sleep(Duration::from_millis(500)).await;
+                                break;
+                            }
+                            Err(err) => {
+                                log::error!("Discovery attempt {} failed: {}", i + 1, err);
+                                time::sleep(Duration::from_millis(500)).await;
+                                continue;
+                            }
+                        }
+                    }
+
+                    log::info!("Searching for characteristics...");
+                    for characteristic in peripheral.characteristics() {
+                        if characteristic.uuid == NOTIFY_CHARACTERISTIC_UUID
+                            && characteristic.properties.contains(CharPropFlags::NOTIFY)
+                        {
+                            log::info!("Subscribing to characteristic {:?}", characteristic.uuid);
+                            peripheral.subscribe(&characteristic).await?;
+                            let mut notification_stream =
+                                peripheral.notifications().await?.take(50);
+
+                            log::info!("Receiving notifications...");
+                            MEASUREMENT_TRACKER.store(&address.to_string()).await;
+                            while let Some(data) = notification_stream.next().await {
+                                match MEASUREMENT_TRACKER
+                                    .calculate_speed_and_update(&address.to_string(), &data)
+                                    .await
+                                {
+                                    Some(speed_kmh) => {
+                                        log::info!("Speed - {:.2} km/h", speed_kmh);
+                                    }
+                                    None => {
+                                        continue;
+                                    }
+                                }
+                            }
+                        } else {
+                            continue;
+                        }
+                    }
+
+                    peripheral.disconnect().await?;
+                }
+            }
+        }
+    }
+
+    Ok(())
 }

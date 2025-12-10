@@ -29,6 +29,7 @@ prost = "*"
 tonic-prost = "*"
 tokio-stream = "0.1"
 once_cell = "1.19"
+toml = "*"
 
 [build-dependencies]
 tonic-prost-build = "*"

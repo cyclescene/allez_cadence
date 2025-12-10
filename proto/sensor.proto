@@ -20,9 +20,37 @@ message SensorConnectResponse {
   bool success = 1;
 }
 
+message SetCircumferenceRequest {
+  string address = 1;
+  float circumference = 2;
+}
+
+message SetCircumferenceResponse {
+  bool success = 1;
+}
+
+message Speed {
+  string address = 1;
+  double speed = 2;
+}
+
+message SpeedSubscriptionRequest {}
+
+message SpeedSubscriptionResponse {
+  repeated Speed speed = 1;
+}
+
+message StopSubscriptionRequest {}
+message StopSubscriptionResponse {
+  bool success = 1;
+}
 
 service Sensor {
   rpc StartScan(SensorScanRequest) returns (SensorScanResponse);
   rpc SensorConnect(SensorConnectRequest) returns (SensorConnectResponse);
   rpc SensorDisconnect(SensorConnectRequest) returns (SensorConnectResponse);
+  rpc SetCircumference(SetCircumferenceRequest) returns (SetCircumferenceResponse);
+  rpc SpeedSubscription(SpeedSubscriptionRequest) returns (stream SpeedSubscriptionResponse);
+  rpc StopSubscription(StopSubscriptionRequest) returns (StopSubscriptionResponse);
+
 }

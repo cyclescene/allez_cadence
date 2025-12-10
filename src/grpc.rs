@@ -1,9 +1,16 @@
 use tonic::{Request, Response, Status, transport::Server};
 
+use crate::measurement_tracker::MEASUREMENT_TRACKER;
 use crate::sensor::sensor_server::{Sensor, SensorServer};
 use crate::sensor::{
     SensorConnectRequest, SensorConnectResponse, SensorScanRequest, SensorScanResponse,
+    SetCircumferenceRequest, SetCircumferenceResponse, SpeedSubscriptionRequest,
+    SpeedSubscriptionResponse, StopSubscriptionRequest, StopSubscriptionResponse,
 };
+
+use std::pin::Pin;
+use tokio::sync::mpsc;
+use tokio_stream::{Stream, wrappers::ReceiverStream};
 
 use crate::ble;
 use crate::peripheral_manger::PERIPHERAL_MANAGER;
@@ -12,11 +19,15 @@ pub mod sensor {
     tonic::include_proto!("sensor");
 }
 
+static STOP_SUBSCRIPTION: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 #[derive(Debug, Default)]
 pub struct SensorService {}
 
 #[tonic::async_trait]
 impl Sensor for SensorService {
+    type SpeedSubscriptionStream =
+        Pin<Box<dyn Stream<Item = Result<SpeedSubscriptionResponse, Status>> + Send + 'static>>;
     async fn start_scan(
         &self,
         _: Request<SensorScanRequest>,
@@ -45,7 +56,7 @@ impl Sensor for SensorService {
         match ble::connect_to_sensor(&sensor).await {
             Ok(p) => {
                 log::info!("Connected to sensor {:?}", sensor.address);
-                PERIPHERAL_MANAGER.store(p).await;
+                PERIPHERAL_MANAGER.store(&p).await;
                 let response = SensorConnectResponse { success: true };
                 Ok(Response::new(response))
             }
@@ -75,6 +86,90 @@ impl Sensor for SensorService {
                 Err(Status::internal("Disconnection failed"))
             }
         }
+    }
+
+    async fn set_circumference(
+        &self,
+        request: Request<SetCircumferenceRequest>,
+    ) -> Result<Response<SetCircumferenceResponse>, Status> {
+        let request = request.into_inner();
+        let address = request.address;
+        let circumference = request.circumference;
+        log::info!(
+            "Setting circumference for {:?} to {:.2} meters",
+            address,
+            circumference
+        );
+        MEASUREMENT_TRACKER
+            .update_circumference(&address, circumference as f64)
+            .await;
+
+        Ok(Response::new(SetCircumferenceResponse { success: true }))
+    }
+
+    async fn speed_subscription(
+        &self,
+        _request: Request<SpeedSubscriptionRequest>,
+    ) -> Result<Response<Self::SpeedSubscriptionStream>, Status> {
+        STOP_SUBSCRIPTION.store(false, std::sync::atomic::Ordering::SeqCst);
+
+        let (tx, rx) = mpsc::channel(10);
+        let stream = ReceiverStream::new(rx);
+
+        let addresses = PERIPHERAL_MANAGER.get_all_addresses().await;
+        for address in addresses {
+            tokio::spawn(async move {
+                match ble::start_subscription(&address).await {
+                    Ok(_) => {
+                        log::info!("Started subscription for {:?}", address);
+                    }
+                    Err(e) => {
+                        log::error!("Error starting subscription: {:?} for {:?}", e, address);
+                    }
+                }
+            });
+        }
+
+        tokio::time::sleep(std::time::Duration::from_millis(5000)).await;
+
+        tokio::spawn(async move {
+            loop {
+                if std::sync::atomic::AtomicBool::load(
+                    &STOP_SUBSCRIPTION,
+                    std::sync::atomic::Ordering::SeqCst,
+                ) {
+                    log::info!("Stopping subscription...");
+                    break;
+                }
+
+                let speeds = MEASUREMENT_TRACKER.get_speeds().await;
+                log::info!("Speeds: {:?}", speeds);
+                let response = SpeedSubscriptionResponse { speed: speeds };
+                let _ = tx.send(Ok(response)).await;
+            }
+        });
+        Ok(Response::new(Box::pin(stream)))
+    }
+
+    async fn stop_subscription(
+        &self,
+        _request: Request<StopSubscriptionRequest>,
+    ) -> Result<Response<StopSubscriptionResponse>, Status> {
+        STOP_SUBSCRIPTION.store(true, std::sync::atomic::Ordering::SeqCst);
+        let addresses = PERIPHERAL_MANAGER.get_all_addresses().await;
+        for address in addresses {
+            tokio::spawn(async move {
+                match ble::stop_subscription(&address).await {
+                    Ok(_) => {
+                        log::info!("Stopped subscription for {:?}", address);
+                    }
+                    Err(e) => {
+                        log::error!("Error stopping subscription: {:?} for {:?}", e, address);
+                    }
+                }
+            });
+        }
+        Ok(Response::new(StopSubscriptionResponse { success: true }))
     }
 }
 
