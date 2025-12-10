@@ -157,17 +157,23 @@ impl Sensor for SensorService {
     ) -> Result<Response<StopSubscriptionResponse>, Status> {
         STOP_SUBSCRIPTION.store(true, std::sync::atomic::Ordering::SeqCst);
         let addresses = PERIPHERAL_MANAGER.get_all_addresses().await;
-        for address in addresses {
-            tokio::spawn(async move {
-                match ble::stop_subscription(&address).await {
-                    Ok(_) => {
-                        log::info!("Stopped subscription for {:?}", address);
+        let handles = addresses
+            .into_iter()
+            .map(|address| {
+                tokio::spawn(async move {
+                    match ble::stop_subscription(&address).await {
+                        Ok(_) => {
+                            log::info!("Stopped subscription for {:?}", address);
+                        }
+                        Err(e) => {
+                            log::error!("Error stopping subscription: {:?} for {:?}", e, address);
+                        }
                     }
-                    Err(e) => {
-                        log::error!("Error stopping subscription: {:?} for {:?}", e, address);
-                    }
-                }
-            });
+                })
+            })
+            .collect::<Vec<_>>();
+        for handle in handles {
+            let _ = handle.await;
         }
         Ok(Response::new(StopSubscriptionResponse { success: true }))
     }

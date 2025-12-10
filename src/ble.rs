@@ -193,7 +193,10 @@ pub async fn start_subscription(address: &str) -> anyhow::Result<()> {
 
 pub async fn stop_subscription(address: &str) -> anyhow::Result<()> {
     log::info!("Stopping subscription for {:?}", address);
-    let peripheral = PERIPHERAL_MANAGER.get(address).await.unwrap();
+    let peripheral = PERIPHERAL_MANAGER
+        .get(address)
+        .await
+        .ok_or_else(|| anyhow::anyhow!("Peripheral not found"))?;
     let is_connected = peripheral.is_connected().await?;
     if is_connected {
         for characteristic in peripheral.characteristics() {
