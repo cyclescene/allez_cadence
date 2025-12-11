@@ -75,25 +75,6 @@ impl MeasurementTracker {
 
         drop(map);
 
-        // If it's the first event, we need to update the measurement
-        if is_first_event {
-            self.update(
-                address,
-                SensorMeasurement {
-                    last_event: LastEvent {
-                        cumulative_wheel_revolutions: last_event.cumulative_wheel_revolutions,
-                        last_wheel_event_time: last_event.last_wheel_event_time,
-                    },
-                    speed: 0.0,
-                    circumference,
-                    cumulative_distance: 0.0,
-                    is_first_event: false,
-                },
-            )
-            .await;
-            return Some(0.0);
-        }
-
         let wheel_speed_mode = data.value[0] == 1;
         if !wheel_speed_mode {
             log::error!("Wrong mode");
@@ -108,6 +89,25 @@ impl MeasurementTracker {
 
         let cumulative_wheel_revolutions = u32::from_le_bytes(data.value[1..5].try_into().unwrap());
         let last_wheel_event_time = u16::from_le_bytes(data.value[5..7].try_into().unwrap());
+
+        // If it's the first event, establish the baseline and return
+        if is_first_event {
+            self.update(
+                address,
+                SensorMeasurement {
+                    last_event: LastEvent {
+                        cumulative_wheel_revolutions,
+                        last_wheel_event_time,
+                    },
+                    speed: 0.0,
+                    circumference,
+                    cumulative_distance: 0.0,
+                    is_first_event: false,
+                },
+            )
+            .await;
+            return Some(0.0);
+        }
 
         let revoultion_delta =
             cumulative_wheel_revolutions - last_event.cumulative_wheel_revolutions;

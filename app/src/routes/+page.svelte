@@ -7,7 +7,7 @@
   } from "../../gen/sensor";
   import { source } from "sveltekit-sse";
 
-  const TARGET_DISTANCE = 10;
+  const TARGET_DISTANCE = 100;
 
   let sensors: DiscoveredSensor[] = $state([]);
   let loading = $state(false);
@@ -91,7 +91,7 @@
     }
   }
 
-  let progress: number = $derived((currentDistance / TARGET_DISTANCE) * 10);
+  let progress: number = $derived((currentDistance / TARGET_DISTANCE) * 100);
   $effect(() => {
     console.log("Progress", progress);
   });
@@ -160,12 +160,20 @@
       {/if}
     </div>
     {#if isSubscribed}
-      <div class="w-full bg-neutral-quaternary rounded-full h-2">
-        <div
-          class="bg-brand h-2 rounded-full"
-          style={`width: ${progress.toFixed(2)}%`}
-        ></div>
-      </div>
+      <Card.Root class="m-2 mt-5 w-full max-w-sm">
+        <Card.Header class=""
+          >{currentDistance.toFixed(2)}m / {TARGET_DISTANCE}m</Card.Header
+        >
+        <Card.Content>
+          <div class="w-full bg-gray-200 rounded-full h-4 overflow-hidden">
+            <div
+              class="bg-blue-500 h-4 rounded-full transition-all duration-300"
+              style={`width: ${progress.toFixed(2)}%`}
+            ></div>
+          </div>
+          <p class="text-sm text-gray-600 mt-2">{progress.toFixed(1)}%</p>
+        </Card.Content>
+      </Card.Root>
       <Card.Root class="m-2 mt-5 w-full max-w-sm flex">
         <Card.Header class="grow">
           <Card.Title>Sensor - {connectedName}</Card.Title>
