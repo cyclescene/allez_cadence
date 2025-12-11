@@ -6,8 +6,8 @@ import type { ServiceInfo } from "@protobuf-ts/runtime-rpc";
 import { Sensor } from "./sensor";
 import type { StopSubscriptionResponse } from "./sensor";
 import type { StopSubscriptionRequest } from "./sensor";
-import type { SpeedSubscriptionResponse } from "./sensor";
-import type { SpeedSubscriptionRequest } from "./sensor";
+import type { EventSubscriptionResponse } from "./sensor";
+import type { EventSubscriptionRequest } from "./sensor";
 import type { ServerStreamingCall } from "@protobuf-ts/runtime-rpc";
 import type { SetCircumferenceResponse } from "./sensor";
 import type { SetCircumferenceRequest } from "./sensor";
@@ -39,9 +39,9 @@ export interface ISensorClient {
      */
     setCircumference(input: SetCircumferenceRequest, options?: RpcOptions): UnaryCall<SetCircumferenceRequest, SetCircumferenceResponse>;
     /**
-     * @generated from protobuf rpc: SpeedSubscription
+     * @generated from protobuf rpc: EventSubscription
      */
-    speedSubscription(input: SpeedSubscriptionRequest, options?: RpcOptions): ServerStreamingCall<SpeedSubscriptionRequest, SpeedSubscriptionResponse>;
+    eventSubscription(input: EventSubscriptionRequest, options?: RpcOptions): ServerStreamingCall<EventSubscriptionRequest, EventSubscriptionResponse>;
     /**
      * @generated from protobuf rpc: StopSubscription
      */
@@ -85,11 +85,11 @@ export class SensorClient implements ISensorClient, ServiceInfo {
         return stackIntercept<SetCircumferenceRequest, SetCircumferenceResponse>("unary", this._transport, method, opt, input);
     }
     /**
-     * @generated from protobuf rpc: SpeedSubscription
+     * @generated from protobuf rpc: EventSubscription
      */
-    speedSubscription(input: SpeedSubscriptionRequest, options?: RpcOptions): ServerStreamingCall<SpeedSubscriptionRequest, SpeedSubscriptionResponse> {
+    eventSubscription(input: EventSubscriptionRequest, options?: RpcOptions): ServerStreamingCall<EventSubscriptionRequest, EventSubscriptionResponse> {
         const method = this.methods[4], opt = this._transport.mergeOptions(options);
-        return stackIntercept<SpeedSubscriptionRequest, SpeedSubscriptionResponse>("serverStreaming", this._transport, method, opt, input);
+        return stackIntercept<EventSubscriptionRequest, EventSubscriptionResponse>("serverStreaming", this._transport, method, opt, input);
     }
     /**
      * @generated from protobuf rpc: StopSubscription

@@ -4,6 +4,28 @@
 var grpc = require('grpc');
 var sensor_pb = require('./sensor_pb.js');
 
+function serialize_sensor_EventSubscriptionRequest(arg) {
+  if (!(arg instanceof sensor_pb.EventSubscriptionRequest)) {
+    throw new Error('Expected argument of type sensor.EventSubscriptionRequest');
+  }
+  return Buffer.from(arg.serializeBinary());
+}
+
+function deserialize_sensor_EventSubscriptionRequest(buffer_arg) {
+  return sensor_pb.EventSubscriptionRequest.deserializeBinary(new Uint8Array(buffer_arg));
+}
+
+function serialize_sensor_EventSubscriptionResponse(arg) {
+  if (!(arg instanceof sensor_pb.EventSubscriptionResponse)) {
+    throw new Error('Expected argument of type sensor.EventSubscriptionResponse');
+  }
+  return Buffer.from(arg.serializeBinary());
+}
+
+function deserialize_sensor_EventSubscriptionResponse(buffer_arg) {
+  return sensor_pb.EventSubscriptionResponse.deserializeBinary(new Uint8Array(buffer_arg));
+}
+
 function serialize_sensor_SensorConnectRequest(arg) {
   if (!(arg instanceof sensor_pb.SensorConnectRequest)) {
     throw new Error('Expected argument of type sensor.SensorConnectRequest');
@@ -68,28 +90,6 @@ function serialize_sensor_SetCircumferenceResponse(arg) {
 
 function deserialize_sensor_SetCircumferenceResponse(buffer_arg) {
   return sensor_pb.SetCircumferenceResponse.deserializeBinary(new Uint8Array(buffer_arg));
-}
-
-function serialize_sensor_SpeedSubscriptionRequest(arg) {
-  if (!(arg instanceof sensor_pb.SpeedSubscriptionRequest)) {
-    throw new Error('Expected argument of type sensor.SpeedSubscriptionRequest');
-  }
-  return Buffer.from(arg.serializeBinary());
-}
-
-function deserialize_sensor_SpeedSubscriptionRequest(buffer_arg) {
-  return sensor_pb.SpeedSubscriptionRequest.deserializeBinary(new Uint8Array(buffer_arg));
-}
-
-function serialize_sensor_SpeedSubscriptionResponse(arg) {
-  if (!(arg instanceof sensor_pb.SpeedSubscriptionResponse)) {
-    throw new Error('Expected argument of type sensor.SpeedSubscriptionResponse');
-  }
-  return Buffer.from(arg.serializeBinary());
-}
-
-function deserialize_sensor_SpeedSubscriptionResponse(buffer_arg) {
-  return sensor_pb.SpeedSubscriptionResponse.deserializeBinary(new Uint8Array(buffer_arg));
 }
 
 function serialize_sensor_StopSubscriptionRequest(arg) {
@@ -160,16 +160,16 @@ var SensorService = exports.SensorService = {
     responseSerialize: serialize_sensor_SetCircumferenceResponse,
     responseDeserialize: deserialize_sensor_SetCircumferenceResponse,
   },
-  speedSubscription: {
-    path: '/sensor.Sensor/SpeedSubscription',
+  eventSubscription: {
+    path: '/sensor.Sensor/EventSubscription',
     requestStream: false,
     responseStream: true,
-    requestType: sensor_pb.SpeedSubscriptionRequest,
-    responseType: sensor_pb.SpeedSubscriptionResponse,
-    requestSerialize: serialize_sensor_SpeedSubscriptionRequest,
-    requestDeserialize: deserialize_sensor_SpeedSubscriptionRequest,
-    responseSerialize: serialize_sensor_SpeedSubscriptionResponse,
-    responseDeserialize: deserialize_sensor_SpeedSubscriptionResponse,
+    requestType: sensor_pb.EventSubscriptionRequest,
+    responseType: sensor_pb.EventSubscriptionResponse,
+    requestSerialize: serialize_sensor_EventSubscriptionRequest,
+    requestDeserialize: deserialize_sensor_EventSubscriptionRequest,
+    responseSerialize: serialize_sensor_EventSubscriptionResponse,
+    responseDeserialize: deserialize_sensor_EventSubscriptionResponse,
   },
   stopSubscription: {
     path: '/sensor.Sensor/StopSubscription',

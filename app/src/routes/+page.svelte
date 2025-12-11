@@ -1,8 +1,13 @@
 <script lang="ts">
   import * as Card from "$lib/components/ui/card/index";
   import Button from "$lib/components/ui/button/button.svelte";
-  import type { DiscoveredSensor, Speed } from "../../gen/sensor";
+  import type {
+    DiscoveredSensor,
+    SpeedAndDistanceEvent,
+  } from "../../gen/sensor";
   import { source } from "sveltekit-sse";
+
+  const TARGET_DISTANCE = 10;
 
   let sensors: DiscoveredSensor[] = $state([]);
   let loading = $state(false);
@@ -12,17 +17,21 @@
   let isDisconnecting = $state(false);
   let isSubscribed = $state(false);
 
-  let speedData: any = $state(undefined);
-  let speeds: Speed[] = $state([]);
+  let eventData: any = $state(undefined);
+  let events: SpeedAndDistanceEvent[] = $state([]);
   let currentSpeed = $state(0);
+  let currentDistance: number = $state<number>(0);
 
   $effect(() => {
-    if ($speedData) {
-      const parsed = JSON.parse($speedData) as { speed: Speed[] };
+    if ($eventData) {
+      const parsed = JSON.parse($eventData) as {
+        events: SpeedAndDistanceEvent[];
+      };
       console.log("Speed data: ", parsed);
-      if (parsed.speed && parsed.speed.length > 0) {
-        speeds = parsed.speed;
-        currentSpeed = parsed.speed[parsed.speed.length - 1].speed;
+      if (parsed.events && parsed.events.length > 0) {
+        events = parsed.events;
+        currentSpeed = parsed.events[parsed.events.length - 1].speed;
+        currentDistance = parsed.events[parsed.events.length - 1].distance;
       }
     }
   });
@@ -82,18 +91,14 @@
     }
   }
 
+  let progress: number = $derived((currentDistance / TARGET_DISTANCE) * 10);
+  $effect(() => {
+    console.log("Progress", progress);
+  });
+
   async function handleSubscribe() {
     isSubscribed = true;
-    speedData = source("/api/speed_stream").select("speed");
-    try {
-      const response = await fetch("/api/speed_stream", {
-        method: "POST",
-      });
-      const data = await response.json();
-      console.log("Subscription response", data);
-    } catch (e) {
-      console.log("Error subscribing", e);
-    }
+    eventData = source("/api/event_stream").select("event");
   }
 
   async function handleUnsubscribe() {
@@ -105,7 +110,9 @@
       if (data.success) {
         console.log("Stopped subscription");
         isSubscribed = false;
-        speedData = undefined;
+        eventData = undefined;
+        currentSpeed = 0;
+        currentDistance = 0;
       }
       console.log("Stop subscription response", data);
     } catch (e) {
@@ -153,15 +160,29 @@
       {/if}
     </div>
     {#if isSubscribed}
+      <div class="w-full bg-neutral-quaternary rounded-full h-2">
+        <div
+          class="bg-brand h-2 rounded-full"
+          style={`width: ${progress.toFixed(2)}%`}
+        ></div>
+      </div>
       <Card.Root class="m-2 mt-5 w-full max-w-sm flex">
         <Card.Header class="grow">
           <Card.Title>Sensor - {connectedName}</Card.Title>
           <Card.Description>Address - {connectedAddress}</Card.Description>
         </Card.Header>
         <Card.Content>
-          <Card.Description class="text-center text-xl font-bold"
-            >Current Speed {currentSpeed.toFixed(2)} km/h</Card.Description
-          >
+          <Card.Description class="text-center text-xl font-bold">
+            <div>
+              <p>
+                Current Speed {currentSpeed.toFixed(2)} km/h
+              </p>
+              <br />
+              <p>
+                Current Distance {currentDistance.toFixed(2)} m
+              </p>
+            </div>
+          </Card.Description>
         </Card.Content>
       </Card.Root>
     {/if}

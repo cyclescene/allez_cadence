@@ -29,15 +29,16 @@ message SetCircumferenceResponse {
   bool success = 1;
 }
 
-message Speed {
+message SpeedAndDistanceEvent {
   string address = 1;
   double speed = 2;
+  double distance = 3;
 }
 
-message SpeedSubscriptionRequest {}
+message EventSubscriptionRequest {}
 
-message SpeedSubscriptionResponse {
-  repeated Speed speed = 1;
+message EventSubscriptionResponse {
+  repeated SpeedAndDistanceEvent events = 1;
 }
 
 message StopSubscriptionRequest {}
@@ -50,7 +51,7 @@ service Sensor {
   rpc SensorConnect(SensorConnectRequest) returns (SensorConnectResponse);
   rpc SensorDisconnect(SensorConnectRequest) returns (SensorConnectResponse);
   rpc SetCircumference(SetCircumferenceRequest) returns (SetCircumferenceResponse);
-  rpc SpeedSubscription(SpeedSubscriptionRequest) returns (stream SpeedSubscriptionResponse);
+  rpc EventSubscription(EventSubscriptionRequest) returns (stream EventSubscriptionResponse);
   rpc StopSubscription(StopSubscriptionRequest) returns (StopSubscriptionResponse);
 
 }

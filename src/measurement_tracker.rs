@@ -1,4 +1,4 @@
-use crate::{config::write_config_file, sensor::Speed};
+use crate::{config::write_config_file, sensor::SpeedAndDistanceEvent};
 use btleplug::api::ValueNotification;
 use std::collections::HashMap;
 use tokio::sync::Mutex;
@@ -16,6 +16,8 @@ pub struct SensorMeasurement {
     pub last_event: LastEvent,
     pub speed: f64,
     pub circumference: f64,
+    pub cumulative_distance: f64,
+    pub is_first_event: bool,
 }
 
 pub struct MeasurementTracker {
@@ -37,6 +39,8 @@ impl MeasurementTracker {
                 last_event: LastEvent::default(),
                 speed: 0.0,
                 circumference: FALLBACK_CIRCUMFERENCE,
+                cumulative_distance: 0.0,
+                is_first_event: true,
             },
         );
     }
@@ -62,7 +66,33 @@ impl MeasurementTracker {
         let map = self.measurements.lock().await;
         let last_measurement = map.get(address)?;
         let circumference = last_measurement.circumference;
-        let last_event = &last_measurement.last_event;
+        let last_distance = last_measurement.cumulative_distance;
+        let is_first_event = last_measurement.is_first_event;
+        let last_event = LastEvent {
+            cumulative_wheel_revolutions: last_measurement.last_event.cumulative_wheel_revolutions,
+            last_wheel_event_time: last_measurement.last_event.last_wheel_event_time,
+        };
+
+        drop(map);
+
+        // If it's the first event, we need to update the measurement
+        if is_first_event {
+            self.update(
+                address,
+                SensorMeasurement {
+                    last_event: LastEvent {
+                        cumulative_wheel_revolutions: last_event.cumulative_wheel_revolutions,
+                        last_wheel_event_time: last_event.last_wheel_event_time,
+                    },
+                    speed: 0.0,
+                    circumference,
+                    cumulative_distance: 0.0,
+                    is_first_event: false,
+                },
+            )
+            .await;
+            return Some(0.0);
+        }
 
         let wheel_speed_mode = data.value[0] == 1;
         if !wheel_speed_mode {
@@ -87,9 +117,10 @@ impl MeasurementTracker {
             time_delta += 65536;
         }
 
-        let time_delta = time_delta as f64 / 1024.0;
+        let distance_meters = revoultion_delta as f64 * circumference;
+        let cumulative_distance = last_distance + distance_meters;
 
-        drop(map);
+        let time_delta = time_delta as f64 / 1024.0;
 
         if time_delta == 0.0 {
             self.update(
@@ -101,6 +132,8 @@ impl MeasurementTracker {
                     },
                     speed: 0.0,
                     circumference,
+                    cumulative_distance,
+                    is_first_event: false,
                 },
             )
             .await;
@@ -120,6 +153,8 @@ impl MeasurementTracker {
                 },
                 speed: speed_kmh,
                 circumference,
+                cumulative_distance,
+                is_first_event: false,
             },
         )
         .await;
@@ -127,13 +162,35 @@ impl MeasurementTracker {
         Some(speed_kmh)
     }
 
-    pub async fn get_speeds(&self) -> Vec<Speed> {
+    pub async fn clear_sensor_measurement(&self, address: &str) {
+        let mut measurements = self.measurements.lock().await;
+        if let Some(measurement) = measurements.get(address) {
+            let circumference = measurement.circumference;
+            log::info!("Clearing measurement for {:?}", address);
+            measurements.insert(
+                address.to_string(),
+                SensorMeasurement {
+                    last_event: LastEvent::default(),
+                    speed: 0.0,
+                    circumference,
+                    cumulative_distance: 0.0,
+                    is_first_event: true,
+                },
+            );
+            log::info!("Measurement cleared for {:?}", address);
+        } else {
+            log::error!("Measurement not found for {:?}", address);
+        }
+    }
+
+    pub async fn get_speeds_and_distances(&self) -> Vec<SpeedAndDistanceEvent> {
         let measurements = self.measurements.lock().await;
         measurements
             .iter()
-            .map(|(a, m)| Speed {
+            .map(|(a, m)| SpeedAndDistanceEvent {
                 address: a.clone(),
                 speed: m.speed,
+                distance: m.cumulative_distance,
             })
             .collect()
     }

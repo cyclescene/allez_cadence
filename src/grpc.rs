@@ -3,9 +3,9 @@ use tonic::{Request, Response, Status, transport::Server};
 use crate::measurement_tracker::MEASUREMENT_TRACKER;
 use crate::sensor::sensor_server::{Sensor, SensorServer};
 use crate::sensor::{
-    SensorConnectRequest, SensorConnectResponse, SensorScanRequest, SensorScanResponse,
-    SetCircumferenceRequest, SetCircumferenceResponse, SpeedSubscriptionRequest,
-    SpeedSubscriptionResponse, StopSubscriptionRequest, StopSubscriptionResponse,
+    EventSubscriptionRequest, EventSubscriptionResponse, SensorConnectRequest,
+    SensorConnectResponse, SensorScanRequest, SensorScanResponse, SetCircumferenceRequest,
+    SetCircumferenceResponse, StopSubscriptionRequest, StopSubscriptionResponse,
 };
 
 use std::pin::Pin;
@@ -26,8 +26,8 @@ pub struct SensorService {}
 
 #[tonic::async_trait]
 impl Sensor for SensorService {
-    type SpeedSubscriptionStream =
-        Pin<Box<dyn Stream<Item = Result<SpeedSubscriptionResponse, Status>> + Send + 'static>>;
+    type EventSubscriptionStream =
+        Pin<Box<dyn Stream<Item = Result<EventSubscriptionResponse, Status>> + Send + 'static>>;
     async fn start_scan(
         &self,
         _: Request<SensorScanRequest>,
@@ -107,10 +107,10 @@ impl Sensor for SensorService {
         Ok(Response::new(SetCircumferenceResponse { success: true }))
     }
 
-    async fn speed_subscription(
+    async fn event_subscription(
         &self,
-        _request: Request<SpeedSubscriptionRequest>,
-    ) -> Result<Response<Self::SpeedSubscriptionStream>, Status> {
+        _request: Request<EventSubscriptionRequest>,
+    ) -> Result<Response<Self::EventSubscriptionStream>, Status> {
         STOP_SUBSCRIPTION.store(false, std::sync::atomic::Ordering::SeqCst);
 
         let (tx, rx) = mpsc::channel(10);
@@ -119,6 +119,9 @@ impl Sensor for SensorService {
         let addresses = PERIPHERAL_MANAGER.get_all_addresses().await;
         for address in addresses {
             tokio::spawn(async move {
+                // Clear distance before starting subscription
+                MEASUREMENT_TRACKER.clear_sensor_measurement(&address).await;
+                log::info!("Cleared measurement for {:?}", address);
                 match ble::start_subscription(&address).await {
                     Ok(_) => {
                         log::info!("Started subscription for {:?}", address);
@@ -142,9 +145,9 @@ impl Sensor for SensorService {
                     break;
                 }
 
-                let speeds = MEASUREMENT_TRACKER.get_speeds().await;
-                log::info!("Speeds: {:?}", speeds);
-                let response = SpeedSubscriptionResponse { speed: speeds };
+                let events = MEASUREMENT_TRACKER.get_speeds_and_distances().await;
+                log::info!("Events: {:?}", events);
+                let response = EventSubscriptionResponse { events };
                 let _ = tx.send(Ok(response)).await;
             }
         });
