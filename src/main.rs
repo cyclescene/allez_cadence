@@ -23,8 +23,12 @@ async fn main() -> anyhow::Result<()> {
     setup_config_file().await?;
 
     tokio::select! {
-        _ = grpc::start_server() => {
-            log::info!("Server started");
+        result = grpc::start_server() => {
+            log::info!("Server exited with result: {:?}", result);
+            if let Err(e) = result {
+                log::error!("Server error: {:?}", e);
+                return Err(e);
+            }
         }
         // Handle SIGINT signal
         // When SIGINT is received, disconnect all connected sensors and exit the program
@@ -35,5 +39,6 @@ async fn main() -> anyhow::Result<()> {
             log::info!("All sensors disconnected");
         }
     }
+    log::info!("Main exiting cleanly");
     return Ok(());
 }

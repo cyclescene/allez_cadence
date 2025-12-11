@@ -181,8 +181,9 @@ impl Sensor for SensorService {
 
 // start_server starts the server and listens on port 50051.
 pub async fn start_server() -> Result<(), anyhow::Error> {
-    log::info!("Starting server...");
-    let addr = "[::1]:50051".parse()?;
+    log::info!("Starting server on 127.0.0.1:50051...");
+    let addr = "127.0.0.1:50051".parse()?;
+
     let sensor_service = SensorService::default();
 
     Server::builder()
