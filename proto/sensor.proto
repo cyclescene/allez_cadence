@@ -3,17 +3,17 @@ package sensor;
 
 message SensorScanRequest {}
 
-message DiscoveredSensor {
+message Sensor {
   string address = 1;
   string name = 2;
 }
 
 message SensorScanResponse {
-  repeated DiscoveredSensor sensor = 1;
+  repeated Sensor sensor = 1;
 }
 
 message SensorConnectRequest {
-  DiscoveredSensor sensor = 1;
+  Sensor sensor = 1;
 }
 
 message SensorConnectResponse {
@@ -26,6 +26,15 @@ message SetCircumferenceRequest {
 }
 
 message SetCircumferenceResponse {
+  bool success = 1;
+}
+
+message SetSensorNameRequest {
+  string address = 1;
+  string name = 2;
+}
+
+message SetSensorNameResponse {
   bool success = 1;
 }
 
@@ -46,12 +55,21 @@ message StopSubscriptionResponse {
   bool success = 1;
 }
 
-service Sensor {
+message RaceRequest {
+  int32 distance = 1;
+  repeated Sensor racers = 2;
+}
+message RaceResponse {
+  Sensor winner = 1;
+}
+
+service AllezCadence {
   rpc StartScan(SensorScanRequest) returns (SensorScanResponse);
   rpc SensorConnect(SensorConnectRequest) returns (SensorConnectResponse);
   rpc SensorDisconnect(SensorConnectRequest) returns (SensorConnectResponse);
   rpc SetCircumference(SetCircumferenceRequest) returns (SetCircumferenceResponse);
+  rpc SetSensorName(SetSensorNameRequest) returns (SetSensorNameResponse);
   rpc EventSubscription(EventSubscriptionRequest) returns (stream EventSubscriptionResponse);
   rpc StopSubscription(StopSubscriptionRequest) returns (StopSubscriptionResponse);
-
+  rpc WatchRace(RaceRequest) returns (stream RaceResponse);
 }

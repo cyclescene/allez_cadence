@@ -1,38 +1,29 @@
 <script lang="ts">
   import * as Card from "$lib/components/ui/card/index";
   import Button from "$lib/components/ui/button/button.svelte";
-  import type {
-    DiscoveredSensor,
-    SpeedAndDistanceEvent,
-  } from "../../gen/sensor";
+  import type { Sensor, SpeedAndDistanceEvent } from "../../gen/sensor";
   import { source } from "sveltekit-sse";
 
   const TARGET_DISTANCE = 100;
 
-  let sensors: DiscoveredSensor[] = $state([]);
+  let sensors: Sensor[] = $state([]);
   let loading = $state(false);
-  let connectedAddress = $state("");
-  let connectedName = $state("");
-  let isConnecting = $state(false);
-  let isDisconnecting = $state(false);
+  let connectedAddresses: string[] = $state([]);
+  let connectedNames: string[] = $state([]);
+  let connectingAddress: string = $state("");
+  let disconnectingAddress: string = $state("");
   let isSubscribed = $state(false);
+  let isRacing = $state(false);
 
-  let eventData: any = $state(undefined);
-  let events: SpeedAndDistanceEvent[] = $state([]);
-  let currentSpeed = $state(0);
-  let currentDistance: number = $state<number>(0);
+  let eventStream: any = $state(undefined);
+  let eventData: SpeedAndDistanceEvent[] = $state([]);
 
   $effect(() => {
-    if ($eventData) {
-      const parsed = JSON.parse($eventData) as {
+    if ($eventStream) {
+      const parsed = JSON.parse($eventStream) as {
         events: SpeedAndDistanceEvent[];
       };
-      console.log("Speed data: ", parsed);
-      if (parsed.events && parsed.events.length > 0) {
-        events = parsed.events;
-        currentSpeed = parsed.events[parsed.events.length - 1].speed;
-        currentDistance = parsed.events[parsed.events.length - 1].distance;
-      }
+      eventData = parsed.events;
     }
   });
 
@@ -48,8 +39,8 @@
     }
   }
 
-  async function handleConnect(sensor: DiscoveredSensor) {
-    isConnecting = true;
+  async function handleConnect(sensor: Sensor) {
+    connectingAddress = sensor.address;
     try {
       const response = await fetch("/api/connect", {
         method: "POST",
@@ -60,16 +51,16 @@
       });
       const data = await response.json();
       console.log("Connection response", data);
-      connectedAddress = sensor.address;
-      connectedName = sensor.name;
+      connectedAddresses.push(sensor.address);
+      connectedNames.push(sensor.name);
       console.log("Connected to", sensor.address);
     } finally {
-      isConnecting = false;
+      connectingAddress = "";
     }
   }
 
-  async function handleDisconnect(sensor: DiscoveredSensor) {
-    isDisconnecting = true;
+  async function handleDisconnect(sensor: Sensor) {
+    disconnectingAddress = sensor.address;
     try {
       const response = await fetch("/api/disconnect", {
         method: "POST",
@@ -82,23 +73,20 @@
       const data = await response.json();
       if (data.success) {
         console.log("Disconnection response", data);
-        connectedAddress = "";
-        connectedName = "";
+        connectedAddresses = connectedAddresses.filter(
+          (a) => a !== sensor.address,
+        );
+        connectedNames = connectedNames.filter((a) => a !== sensor.name);
         console.log("Disconnected");
       }
     } finally {
-      isDisconnecting = false;
+      disconnectingAddress = "";
     }
   }
 
-  let progress: number = $derived((currentDistance / TARGET_DISTANCE) * 100);
-  $effect(() => {
-    console.log("Progress", progress);
-  });
-
   async function handleSubscribe() {
     isSubscribed = true;
-    eventData = source("/api/event_stream").select("event");
+    eventStream = source("/api/event_stream").select("event");
   }
 
   async function handleUnsubscribe() {
@@ -110,13 +98,45 @@
       if (data.success) {
         console.log("Stopped subscription");
         isSubscribed = false;
-        eventData = undefined;
-        currentSpeed = 0;
-        currentDistance = 0;
+        eventStream = undefined;
       }
       console.log("Stop subscription response", data);
     } catch (e) {
       console.log("Error stopping subscription", e);
+    }
+  }
+
+  async function handleRaceStart() {
+    try {
+      const data = await fetch("/api/race_start", {
+        method: "POST",
+        body: JSON.stringify({
+          distance: TARGET_DISTANCE,
+          racers: sensors.map((s) => ({ name: s.name, address: s.address })),
+        }),
+      });
+      if (!data.ok) {
+        throw new Error("Failed to start race");
+      } else {
+        isRacing = true;
+      }
+    } catch (e) {
+      console.log("Error starting race", e);
+    }
+  }
+
+  async function handleRaceEnd() {
+    try {
+      const data = await fetch("/api/race_end", {
+        method: "POST",
+      });
+      if (!data.ok) {
+        throw new Error("Failed to end race");
+      } else {
+        isRacing = false;
+      }
+    } catch (e) {
+      console.log("Error ending race", e);
     }
   }
 </script>
@@ -135,13 +155,17 @@
         </Card.Header>
         <Card.Content class="shrink">
           <Card.Action>
-            {#if connectedAddress === s.address}
+            {#if connectedAddresses.includes(s.address)}
               <Button onclick={() => handleDisconnect(s)}
-                >{isDisconnecting ? "Disconnecting..." : "Disconnect"}</Button
+                >{s.address == disconnectingAddress
+                  ? "Disconnecting..."
+                  : "Disconnect"}</Button
               >
             {:else}
               <Button onclick={() => handleConnect(s)}
-                >{isConnecting ? "Connecting..." : "Connect"}</Button
+                >{s.address && connectingAddress == s.address
+                  ? "Connecting..."
+                  : "Connect"}</Button
               >
             {/if}
           </Card.Action>
@@ -151,48 +175,58 @@
     <br />
     <div class="flex flex-row gap-5 items-center max-w-sm">
       <Button onclick={handleScan}>Rescan</Button>
-      {#if connectedAddress}
+      {#if connectedAddresses.length > 0 && connectedNames.length > 0}
         {#if !isSubscribed}
           <Button onclick={handleSubscribe}>Subscribe</Button>
         {:else}
           <Button onclick={handleUnsubscribe}>Unsubscribe</Button>
         {/if}
       {/if}
+      {#if isSubscribed}
+        <Button onclick={handleRaceStart}>Start Race</Button>
+      {/if}
     </div>
     {#if isSubscribed}
-      <Card.Root class="m-2 mt-5 w-full max-w-sm">
-        <Card.Header class=""
-          >{currentDistance.toFixed(2)}m / {TARGET_DISTANCE}m</Card.Header
-        >
-        <Card.Content>
-          <div class="w-full bg-gray-200 rounded-full h-4 overflow-hidden">
-            <div
-              class="bg-blue-500 h-4 rounded-full transition-all duration-300"
-              style={`width: ${progress.toFixed(2)}%`}
-            ></div>
-          </div>
-          <p class="text-sm text-gray-600 mt-2">{progress.toFixed(1)}%</p>
-        </Card.Content>
-      </Card.Root>
-      <Card.Root class="m-2 mt-5 w-full max-w-sm flex">
-        <Card.Header class="grow">
-          <Card.Title>Sensor - {connectedName}</Card.Title>
-          <Card.Description>Address - {connectedAddress}</Card.Description>
-        </Card.Header>
-        <Card.Content>
-          <Card.Description class="text-center text-xl font-bold">
-            <div>
-              <p>
-                Current Speed {currentSpeed.toFixed(2)} km/h
-              </p>
-              <br />
-              <p>
-                Current Distance {currentDistance.toFixed(2)} m
-              </p>
+      {#each eventData as event}
+        <Card.Root class="m-2 mt-5 w-full max-w-sm">
+          <Card.Header class="">
+            <Card.Title>
+              {event.address} - {event.speed.toFixed(2)} km/h
+            </Card.Title>
+          </Card.Header>
+          <Card.Content>
+            <div class="w-full bg-gray-200 rounded-full h-4 overflow-hidden">
+              <div
+                class="bg-blue-500 h-4 rounded-full transition-all duration-300"
+                style={`width: ${(event.distance / TARGET_DISTANCE) * 100}%`}
+              ></div>
             </div>
-          </Card.Description>
-        </Card.Content>
-      </Card.Root>
+            <p class="text-sm text-gray-600 mt-2">
+              {(event.distance / 1000) * 100}%
+            </p>
+          </Card.Content>
+        </Card.Root>
+        <!-- content here -->
+      {/each}
+      <!-- <Card.Root class="m-2 mt-5 w-full max-w-sm flex"> -->
+      <!--   <Card.Header class="grow"> -->
+      <!--     <Card.Title>Sensor - {connectedName}</Card.Title> -->
+      <!--     <Card.Description>Address - {connectedAddress}</Card.Description> -->
+      <!--   </Card.Header> -->
+      <!--   <Card.Content> -->
+      <!--     <Card.Description class="text-center text-xl font-bold"> -->
+      <!--       <div> -->
+      <!--         <p> -->
+      <!--           Current Speed {currentSpeed.toFixed(2)} km/h -->
+      <!--         </p> -->
+      <!--         <br /> -->
+      <!--         <p> -->
+      <!--           Current Distance {currentDistance.toFixed(2)} m -->
+      <!--         </p> -->
+      <!--       </div> -->
+      <!--     </Card.Description> -->
+      <!--   </Card.Content> -->
+      <!-- </Card.Root> -->
     {/if}
   {/if}
 </div>

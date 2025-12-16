@@ -1,15 +1,17 @@
+use lazy_static::lazy_static;
 use tonic::{Request, Response, Status, transport::Server};
 
 use crate::measurement_tracker::MEASUREMENT_TRACKER;
-use crate::sensor::sensor_server::{Sensor, SensorServer};
+use crate::sensor::allez_cadence_server::{AllezCadence, AllezCadenceServer};
 use crate::sensor::{
-    EventSubscriptionRequest, EventSubscriptionResponse, SensorConnectRequest,
-    SensorConnectResponse, SensorScanRequest, SensorScanResponse, SetCircumferenceRequest,
-    SetCircumferenceResponse, StopSubscriptionRequest, StopSubscriptionResponse,
+    EventSubscriptionRequest, EventSubscriptionResponse, RaceRequest, RaceResponse, Sensor,
+    SensorConnectRequest, SensorConnectResponse, SensorScanRequest, SensorScanResponse,
+    SetCircumferenceRequest, SetCircumferenceResponse, SetSensorNameRequest, SetSensorNameResponse,
+    StopSubscriptionRequest, StopSubscriptionResponse,
 };
 
 use std::pin::Pin;
-use tokio::sync::mpsc;
+use tokio::sync::{broadcast, mpsc};
 use tokio_stream::{Stream, wrappers::ReceiverStream};
 
 use crate::ble;
@@ -20,14 +22,32 @@ pub mod sensor {
 }
 
 static STOP_SUBSCRIPTION: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static RACE_STARTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+lazy_static! {
+    pub static ref MEASUREMENT_UPDATED: broadcast::Sender<()> = {
+        let (tx, _) = broadcast::channel(20);
+        tx
+    };
+}
+
+lazy_static! {
+    pub static ref RACE_WINNER: broadcast::Sender<String> = {
+        let (tx, _) = broadcast::channel(10);
+        tx
+    };
+}
 
 #[derive(Debug, Default)]
-pub struct SensorService {}
+pub struct AllezCadenceService {}
 
 #[tonic::async_trait]
-impl Sensor for SensorService {
+impl AllezCadence for AllezCadenceService {
     type EventSubscriptionStream =
         Pin<Box<dyn Stream<Item = Result<EventSubscriptionResponse, Status>> + Send + 'static>>;
+    type WatchRaceStream =
+        Pin<Box<dyn Stream<Item = Result<RaceResponse, Status>> + Send + 'static>>;
+
+    // Starts scanning for sensors
     async fn start_scan(
         &self,
         _: Request<SensorScanRequest>,
@@ -46,6 +66,7 @@ impl Sensor for SensorService {
         Ok(Response::new(response))
     }
 
+    // Connects to a sensor
     async fn sensor_connect(
         &self,
         request: Request<SensorConnectRequest>,
@@ -54,9 +75,8 @@ impl Sensor for SensorService {
         let sensor = request.sensor.unwrap();
         log::info!("Connecting to sensor {:?}", sensor.address);
         match ble::connect_to_sensor(&sensor).await {
-            Ok(p) => {
+            Ok(_) => {
                 log::info!("Connected to sensor {:?}", sensor.address);
-                PERIPHERAL_MANAGER.store(&p).await;
                 let response = SensorConnectResponse { success: true };
                 Ok(Response::new(response))
             }
@@ -67,6 +87,7 @@ impl Sensor for SensorService {
         }
     }
 
+    // Disconnects from a sensor
     async fn sensor_disconnect(
         &self,
         request: Request<SensorConnectRequest>,
@@ -74,20 +95,45 @@ impl Sensor for SensorService {
         let request = request.into_inner();
         let sensor = request.sensor.unwrap();
         log::info!("Disconnecting from sensor {:?}", sensor.address);
-        match ble::disconnect_from_sensor(&sensor).await {
+        match ble::stop_subscription(&sensor.address).await {
             Ok(_) => {
-                log::info!("Disconnected from sensor {:?}", sensor.address);
-                PERIPHERAL_MANAGER.remove(&sensor.address).await;
-                let response = SensorConnectResponse { success: true };
-                Ok(Response::new(response))
+                log::info!("Stopped subscription for {:?}", sensor.address);
+                match ble::disconnect_from_sensor(&sensor).await {
+                    Ok(_) => {
+                        log::info!("Disconnected from sensor {:?}", sensor.address);
+                        PERIPHERAL_MANAGER.remove(&sensor.address).await;
+                        Ok(Response::new(SensorConnectResponse { success: true }))
+                    }
+                    Err(e) => {
+                        log::error!("Disconnection failed: {:?}", e);
+                        Err(Status::internal("Disconnection failed"))
+                    }
+                }
             }
             Err(e) => {
-                log::error!("Disconnection failed: {:?}", e);
-                Err(Status::internal("Disconnection failed"))
+                log::error!(
+                    "Error stopping subscription: {:?} for {:?}",
+                    e,
+                    sensor.address
+                );
+                Ok(Response::new(SensorConnectResponse { success: false }))
             }
         }
     }
 
+    async fn set_sensor_name(
+        &self,
+        request: Request<SetSensorNameRequest>,
+    ) -> Result<Response<SetSensorNameResponse>, Status> {
+        let request = request.into_inner();
+        let address = request.address;
+        let name = request.name;
+        log::info!("Setting name for {:?} to {:?}", address, name);
+        PERIPHERAL_MANAGER.set_sensor_name(&address, &name).await;
+        Ok(Response::new(SetSensorNameResponse { success: true }))
+    }
+
+    // Sets the circumference of a sensor
     async fn set_circumference(
         &self,
         request: Request<SetCircumferenceRequest>,
@@ -107,6 +153,7 @@ impl Sensor for SensorService {
         Ok(Response::new(SetCircumferenceResponse { success: true }))
     }
 
+    // Subscribes to events from the sensors
     async fn event_subscription(
         &self,
         _request: Request<EventSubscriptionRequest>,
@@ -116,24 +163,7 @@ impl Sensor for SensorService {
         let (tx, rx) = mpsc::channel(10);
         let stream = ReceiverStream::new(rx);
 
-        let addresses = PERIPHERAL_MANAGER.get_all_addresses().await;
-        for address in addresses {
-            tokio::spawn(async move {
-                // Clear distance before starting subscription
-                MEASUREMENT_TRACKER.clear_sensor_measurement(&address).await;
-                log::info!("Cleared measurement for {:?}", address);
-                match ble::start_subscription(&address).await {
-                    Ok(_) => {
-                        log::info!("Started subscription for {:?}", address);
-                    }
-                    Err(e) => {
-                        log::error!("Error starting subscription: {:?} for {:?}", e, address);
-                    }
-                }
-            });
-        }
-
-        tokio::time::sleep(std::time::Duration::from_millis(5000)).await;
+        let mut mrx = MEASUREMENT_UPDATED.subscribe();
 
         tokio::spawn(async move {
             loop {
@@ -144,9 +174,10 @@ impl Sensor for SensorService {
                     log::info!("Stopping subscription...");
                     break;
                 }
+                let _ = mrx.recv().await;
 
                 let events = MEASUREMENT_TRACKER.get_speeds_and_distances().await;
-                log::info!("Events: {:?}", events);
+                log::info!("Received measurement update - {:?}", events);
                 let response = EventSubscriptionResponse { events };
                 let _ = tx.send(Ok(response)).await;
             }
@@ -154,31 +185,64 @@ impl Sensor for SensorService {
         Ok(Response::new(Box::pin(stream)))
     }
 
+    // Stops subscription to events from the sensors
     async fn stop_subscription(
         &self,
         _request: Request<StopSubscriptionRequest>,
     ) -> Result<Response<StopSubscriptionResponse>, Status> {
         STOP_SUBSCRIPTION.store(true, std::sync::atomic::Ordering::SeqCst);
-        let addresses = PERIPHERAL_MANAGER.get_all_addresses().await;
-        let handles = addresses
-            .into_iter()
-            .map(|address| {
-                tokio::spawn(async move {
-                    match ble::stop_subscription(&address).await {
-                        Ok(_) => {
-                            log::info!("Stopped subscription for {:?}", address);
-                        }
-                        Err(e) => {
-                            log::error!("Error stopping subscription: {:?} for {:?}", e, address);
-                        }
-                    }
-                })
-            })
-            .collect::<Vec<_>>();
-        for handle in handles {
-            let _ = handle.await;
-        }
         Ok(Response::new(StopSubscriptionResponse { success: true }))
+    }
+
+    async fn watch_race(
+        &self,
+        request: Request<RaceRequest>,
+    ) -> Result<Response<Self::WatchRaceStream>, Status> {
+        let request = request.into_inner();
+        let target_distance = request.distance;
+        let racers = request.racers;
+
+        let (tx, rx) = mpsc::channel(10);
+        let stream = ReceiverStream::new(rx);
+
+        let mut wrx = RACE_WINNER.subscribe();
+
+        // reset the measurement tracker distances
+        MEASUREMENT_TRACKER
+            .set_target_distance(target_distance as f64)
+            .await;
+
+        log::info!("Starting race with target distance {}", target_distance);
+
+        RACE_STARTED.store(true, std::sync::atomic::Ordering::SeqCst);
+        MEASUREMENT_TRACKER.reset_all_distances().await;
+        tokio::spawn(async move {
+            loop {
+                // get winning address
+                let Ok(winner_addr) = wrx.recv().await else {
+                    log::error!("Race ended but no winner found");
+                    break;
+                };
+                // check if they are a racer
+                if !racers.iter().any(|r| r.address == winner_addr) {
+                    // if not then continue
+                    continue;
+                } else {
+                    let winner = PERIPHERAL_MANAGER.get(&winner_addr).await.unwrap();
+                    let _ = tx
+                        .send(Ok(RaceResponse {
+                            winner: Some(Sensor {
+                                address: winner_addr,
+                                name: winner.name,
+                            }),
+                        }))
+                        .await;
+                    break;
+                }
+            }
+        });
+        RACE_STARTED.store(false, std::sync::atomic::Ordering::SeqCst);
+        Ok(Response::new(Box::pin(stream)))
     }
 }
 
@@ -187,10 +251,10 @@ pub async fn start_server() -> Result<(), anyhow::Error> {
     log::info!("Starting server on 127.0.0.1:50051...");
     let addr = "127.0.0.1:50051".parse()?;
 
-    let sensor_service = SensorService::default();
+    let sensor_service = AllezCadenceService::default();
 
     Server::builder()
-        .add_service(SensorServer::new(sensor_service))
+        .add_service(AllezCadenceServer::new(sensor_service))
         .serve(addr)
         .await?;
     Ok(())

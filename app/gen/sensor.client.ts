@@ -3,12 +3,16 @@
 // tslint:disable
 import type { RpcTransport } from "@protobuf-ts/runtime-rpc";
 import type { ServiceInfo } from "@protobuf-ts/runtime-rpc";
-import { Sensor } from "./sensor";
+import { AllezCadence } from "./sensor";
+import type { RaceResponse } from "./sensor";
+import type { RaceRequest } from "./sensor";
 import type { StopSubscriptionResponse } from "./sensor";
 import type { StopSubscriptionRequest } from "./sensor";
 import type { EventSubscriptionResponse } from "./sensor";
 import type { EventSubscriptionRequest } from "./sensor";
 import type { ServerStreamingCall } from "@protobuf-ts/runtime-rpc";
+import type { SetSensorNameResponse } from "./sensor";
+import type { SetSensorNameRequest } from "./sensor";
 import type { SetCircumferenceResponse } from "./sensor";
 import type { SetCircumferenceRequest } from "./sensor";
 import type { SensorConnectResponse } from "./sensor";
@@ -19,9 +23,9 @@ import type { SensorScanRequest } from "./sensor";
 import type { UnaryCall } from "@protobuf-ts/runtime-rpc";
 import type { RpcOptions } from "@protobuf-ts/runtime-rpc";
 /**
- * @generated from protobuf service sensor.Sensor
+ * @generated from protobuf service sensor.AllezCadence
  */
-export interface ISensorClient {
+export interface IAllezCadenceClient {
     /**
      * @generated from protobuf rpc: StartScan
      */
@@ -39,6 +43,10 @@ export interface ISensorClient {
      */
     setCircumference(input: SetCircumferenceRequest, options?: RpcOptions): UnaryCall<SetCircumferenceRequest, SetCircumferenceResponse>;
     /**
+     * @generated from protobuf rpc: SetSensorName
+     */
+    setSensorName(input: SetSensorNameRequest, options?: RpcOptions): UnaryCall<SetSensorNameRequest, SetSensorNameResponse>;
+    /**
      * @generated from protobuf rpc: EventSubscription
      */
     eventSubscription(input: EventSubscriptionRequest, options?: RpcOptions): ServerStreamingCall<EventSubscriptionRequest, EventSubscriptionResponse>;
@@ -46,14 +54,18 @@ export interface ISensorClient {
      * @generated from protobuf rpc: StopSubscription
      */
     stopSubscription(input: StopSubscriptionRequest, options?: RpcOptions): UnaryCall<StopSubscriptionRequest, StopSubscriptionResponse>;
+    /**
+     * @generated from protobuf rpc: WatchRace
+     */
+    watchRace(input: RaceRequest, options?: RpcOptions): ServerStreamingCall<RaceRequest, RaceResponse>;
 }
 /**
- * @generated from protobuf service sensor.Sensor
+ * @generated from protobuf service sensor.AllezCadence
  */
-export class SensorClient implements ISensorClient, ServiceInfo {
-    typeName = Sensor.typeName;
-    methods = Sensor.methods;
-    options = Sensor.options;
+export class AllezCadenceClient implements IAllezCadenceClient, ServiceInfo {
+    typeName = AllezCadence.typeName;
+    methods = AllezCadence.methods;
+    options = AllezCadence.options;
     constructor(private readonly _transport: RpcTransport) {
     }
     /**
@@ -85,17 +97,31 @@ export class SensorClient implements ISensorClient, ServiceInfo {
         return stackIntercept<SetCircumferenceRequest, SetCircumferenceResponse>("unary", this._transport, method, opt, input);
     }
     /**
+     * @generated from protobuf rpc: SetSensorName
+     */
+    setSensorName(input: SetSensorNameRequest, options?: RpcOptions): UnaryCall<SetSensorNameRequest, SetSensorNameResponse> {
+        const method = this.methods[4], opt = this._transport.mergeOptions(options);
+        return stackIntercept<SetSensorNameRequest, SetSensorNameResponse>("unary", this._transport, method, opt, input);
+    }
+    /**
      * @generated from protobuf rpc: EventSubscription
      */
     eventSubscription(input: EventSubscriptionRequest, options?: RpcOptions): ServerStreamingCall<EventSubscriptionRequest, EventSubscriptionResponse> {
-        const method = this.methods[4], opt = this._transport.mergeOptions(options);
+        const method = this.methods[5], opt = this._transport.mergeOptions(options);
         return stackIntercept<EventSubscriptionRequest, EventSubscriptionResponse>("serverStreaming", this._transport, method, opt, input);
     }
     /**
      * @generated from protobuf rpc: StopSubscription
      */
     stopSubscription(input: StopSubscriptionRequest, options?: RpcOptions): UnaryCall<StopSubscriptionRequest, StopSubscriptionResponse> {
-        const method = this.methods[5], opt = this._transport.mergeOptions(options);
+        const method = this.methods[6], opt = this._transport.mergeOptions(options);
         return stackIntercept<StopSubscriptionRequest, StopSubscriptionResponse>("unary", this._transport, method, opt, input);
+    }
+    /**
+     * @generated from protobuf rpc: WatchRace
+     */
+    watchRace(input: RaceRequest, options?: RpcOptions): ServerStreamingCall<RaceRequest, RaceResponse> {
+        const method = this.methods[7], opt = this._transport.mergeOptions(options);
+        return stackIntercept<RaceRequest, RaceResponse>("serverStreaming", this._transport, method, opt, input);
     }
 }

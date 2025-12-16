@@ -17,9 +17,9 @@ import { MessageType } from "@protobuf-ts/runtime";
 export interface SensorScanRequest {
 }
 /**
- * @generated from protobuf message sensor.DiscoveredSensor
+ * @generated from protobuf message sensor.Sensor
  */
-export interface DiscoveredSensor {
+export interface Sensor {
     /**
      * @generated from protobuf field: string address = 1
      */
@@ -34,18 +34,18 @@ export interface DiscoveredSensor {
  */
 export interface SensorScanResponse {
     /**
-     * @generated from protobuf field: repeated sensor.DiscoveredSensor sensor = 1
+     * @generated from protobuf field: repeated sensor.Sensor sensor = 1
      */
-    sensor: DiscoveredSensor[];
+    sensor: Sensor[];
 }
 /**
  * @generated from protobuf message sensor.SensorConnectRequest
  */
 export interface SensorConnectRequest {
     /**
-     * @generated from protobuf field: sensor.DiscoveredSensor sensor = 1
+     * @generated from protobuf field: sensor.Sensor sensor = 1
      */
-    sensor?: DiscoveredSensor;
+    sensor?: Sensor;
 }
 /**
  * @generated from protobuf message sensor.SensorConnectResponse
@@ -73,6 +73,28 @@ export interface SetCircumferenceRequest {
  * @generated from protobuf message sensor.SetCircumferenceResponse
  */
 export interface SetCircumferenceResponse {
+    /**
+     * @generated from protobuf field: bool success = 1
+     */
+    success: boolean;
+}
+/**
+ * @generated from protobuf message sensor.SetSensorNameRequest
+ */
+export interface SetSensorNameRequest {
+    /**
+     * @generated from protobuf field: string address = 1
+     */
+    address: string;
+    /**
+     * @generated from protobuf field: string name = 2
+     */
+    name: string;
+}
+/**
+ * @generated from protobuf message sensor.SetSensorNameResponse
+ */
+export interface SetSensorNameResponse {
     /**
      * @generated from protobuf field: bool success = 1
      */
@@ -123,6 +145,28 @@ export interface StopSubscriptionResponse {
      */
     success: boolean;
 }
+/**
+ * @generated from protobuf message sensor.RaceRequest
+ */
+export interface RaceRequest {
+    /**
+     * @generated from protobuf field: int32 distance = 1
+     */
+    distance: number;
+    /**
+     * @generated from protobuf field: repeated sensor.Sensor racers = 2
+     */
+    racers: Sensor[];
+}
+/**
+ * @generated from protobuf message sensor.RaceResponse
+ */
+export interface RaceResponse {
+    /**
+     * @generated from protobuf field: sensor.Sensor winner = 1
+     */
+    winner?: Sensor;
+}
 // @generated message type with reflection information, may provide speed optimized methods
 class SensorScanRequest$Type extends MessageType<SensorScanRequest> {
     constructor() {
@@ -162,22 +206,22 @@ class SensorScanRequest$Type extends MessageType<SensorScanRequest> {
  */
 export const SensorScanRequest = new SensorScanRequest$Type();
 // @generated message type with reflection information, may provide speed optimized methods
-class DiscoveredSensor$Type extends MessageType<DiscoveredSensor> {
+class Sensor$Type extends MessageType<Sensor> {
     constructor() {
-        super("sensor.DiscoveredSensor", [
+        super("sensor.Sensor", [
             { no: 1, name: "address", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
             { no: 2, name: "name", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
         ]);
     }
-    create(value?: PartialMessage<DiscoveredSensor>): DiscoveredSensor {
+    create(value?: PartialMessage<Sensor>): Sensor {
         const message = globalThis.Object.create((this.messagePrototype!));
         message.address = "";
         message.name = "";
         if (value !== undefined)
-            reflectionMergePartial<DiscoveredSensor>(this, message, value);
+            reflectionMergePartial<Sensor>(this, message, value);
         return message;
     }
-    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: DiscoveredSensor): DiscoveredSensor {
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: Sensor): Sensor {
         let message = target ?? this.create(), end = reader.pos + length;
         while (reader.pos < end) {
             let [fieldNo, wireType] = reader.tag();
@@ -199,7 +243,7 @@ class DiscoveredSensor$Type extends MessageType<DiscoveredSensor> {
         }
         return message;
     }
-    internalBinaryWrite(message: DiscoveredSensor, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+    internalBinaryWrite(message: Sensor, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
         /* string address = 1; */
         if (message.address !== "")
             writer.tag(1, WireType.LengthDelimited).string(message.address);
@@ -213,14 +257,14 @@ class DiscoveredSensor$Type extends MessageType<DiscoveredSensor> {
     }
 }
 /**
- * @generated MessageType for protobuf message sensor.DiscoveredSensor
+ * @generated MessageType for protobuf message sensor.Sensor
  */
-export const DiscoveredSensor = new DiscoveredSensor$Type();
+export const Sensor = new Sensor$Type();
 // @generated message type with reflection information, may provide speed optimized methods
 class SensorScanResponse$Type extends MessageType<SensorScanResponse> {
     constructor() {
         super("sensor.SensorScanResponse", [
-            { no: 1, name: "sensor", kind: "message", repeat: 2 /*RepeatType.UNPACKED*/, T: () => DiscoveredSensor }
+            { no: 1, name: "sensor", kind: "message", repeat: 2 /*RepeatType.UNPACKED*/, T: () => Sensor }
         ]);
     }
     create(value?: PartialMessage<SensorScanResponse>): SensorScanResponse {
@@ -235,8 +279,8 @@ class SensorScanResponse$Type extends MessageType<SensorScanResponse> {
         while (reader.pos < end) {
             let [fieldNo, wireType] = reader.tag();
             switch (fieldNo) {
-                case /* repeated sensor.DiscoveredSensor sensor */ 1:
-                    message.sensor.push(DiscoveredSensor.internalBinaryRead(reader, reader.uint32(), options));
+                case /* repeated sensor.Sensor sensor */ 1:
+                    message.sensor.push(Sensor.internalBinaryRead(reader, reader.uint32(), options));
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -250,9 +294,9 @@ class SensorScanResponse$Type extends MessageType<SensorScanResponse> {
         return message;
     }
     internalBinaryWrite(message: SensorScanResponse, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
-        /* repeated sensor.DiscoveredSensor sensor = 1; */
+        /* repeated sensor.Sensor sensor = 1; */
         for (let i = 0; i < message.sensor.length; i++)
-            DiscoveredSensor.internalBinaryWrite(message.sensor[i], writer.tag(1, WireType.LengthDelimited).fork(), options).join();
+            Sensor.internalBinaryWrite(message.sensor[i], writer.tag(1, WireType.LengthDelimited).fork(), options).join();
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -267,7 +311,7 @@ export const SensorScanResponse = new SensorScanResponse$Type();
 class SensorConnectRequest$Type extends MessageType<SensorConnectRequest> {
     constructor() {
         super("sensor.SensorConnectRequest", [
-            { no: 1, name: "sensor", kind: "message", T: () => DiscoveredSensor }
+            { no: 1, name: "sensor", kind: "message", T: () => Sensor }
         ]);
     }
     create(value?: PartialMessage<SensorConnectRequest>): SensorConnectRequest {
@@ -281,8 +325,8 @@ class SensorConnectRequest$Type extends MessageType<SensorConnectRequest> {
         while (reader.pos < end) {
             let [fieldNo, wireType] = reader.tag();
             switch (fieldNo) {
-                case /* sensor.DiscoveredSensor sensor */ 1:
-                    message.sensor = DiscoveredSensor.internalBinaryRead(reader, reader.uint32(), options, message.sensor);
+                case /* sensor.Sensor sensor */ 1:
+                    message.sensor = Sensor.internalBinaryRead(reader, reader.uint32(), options, message.sensor);
                     break;
                 default:
                     let u = options.readUnknownField;
@@ -296,9 +340,9 @@ class SensorConnectRequest$Type extends MessageType<SensorConnectRequest> {
         return message;
     }
     internalBinaryWrite(message: SensorConnectRequest, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
-        /* sensor.DiscoveredSensor sensor = 1; */
+        /* sensor.Sensor sensor = 1; */
         if (message.sensor)
-            DiscoveredSensor.internalBinaryWrite(message.sensor, writer.tag(1, WireType.LengthDelimited).fork(), options).join();
+            Sensor.internalBinaryWrite(message.sensor, writer.tag(1, WireType.LengthDelimited).fork(), options).join();
         let u = options.writeUnknownFields;
         if (u !== false)
             (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
@@ -458,6 +502,108 @@ class SetCircumferenceResponse$Type extends MessageType<SetCircumferenceResponse
  * @generated MessageType for protobuf message sensor.SetCircumferenceResponse
  */
 export const SetCircumferenceResponse = new SetCircumferenceResponse$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class SetSensorNameRequest$Type extends MessageType<SetSensorNameRequest> {
+    constructor() {
+        super("sensor.SetSensorNameRequest", [
+            { no: 1, name: "address", kind: "scalar", T: 9 /*ScalarType.STRING*/ },
+            { no: 2, name: "name", kind: "scalar", T: 9 /*ScalarType.STRING*/ }
+        ]);
+    }
+    create(value?: PartialMessage<SetSensorNameRequest>): SetSensorNameRequest {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.address = "";
+        message.name = "";
+        if (value !== undefined)
+            reflectionMergePartial<SetSensorNameRequest>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: SetSensorNameRequest): SetSensorNameRequest {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* string address */ 1:
+                    message.address = reader.string();
+                    break;
+                case /* string name */ 2:
+                    message.name = reader.string();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: SetSensorNameRequest, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* string address = 1; */
+        if (message.address !== "")
+            writer.tag(1, WireType.LengthDelimited).string(message.address);
+        /* string name = 2; */
+        if (message.name !== "")
+            writer.tag(2, WireType.LengthDelimited).string(message.name);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message sensor.SetSensorNameRequest
+ */
+export const SetSensorNameRequest = new SetSensorNameRequest$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class SetSensorNameResponse$Type extends MessageType<SetSensorNameResponse> {
+    constructor() {
+        super("sensor.SetSensorNameResponse", [
+            { no: 1, name: "success", kind: "scalar", T: 8 /*ScalarType.BOOL*/ }
+        ]);
+    }
+    create(value?: PartialMessage<SetSensorNameResponse>): SetSensorNameResponse {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.success = false;
+        if (value !== undefined)
+            reflectionMergePartial<SetSensorNameResponse>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: SetSensorNameResponse): SetSensorNameResponse {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* bool success */ 1:
+                    message.success = reader.bool();
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: SetSensorNameResponse, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* bool success = 1; */
+        if (message.success !== false)
+            writer.tag(1, WireType.Varint).bool(message.success);
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message sensor.SetSensorNameResponse
+ */
+export const SetSensorNameResponse = new SetSensorNameResponse$Type();
 // @generated message type with reflection information, may provide speed optimized methods
 class SpeedAndDistanceEvent$Type extends MessageType<SpeedAndDistanceEvent> {
     constructor() {
@@ -691,14 +837,117 @@ class StopSubscriptionResponse$Type extends MessageType<StopSubscriptionResponse
  * @generated MessageType for protobuf message sensor.StopSubscriptionResponse
  */
 export const StopSubscriptionResponse = new StopSubscriptionResponse$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class RaceRequest$Type extends MessageType<RaceRequest> {
+    constructor() {
+        super("sensor.RaceRequest", [
+            { no: 1, name: "distance", kind: "scalar", T: 5 /*ScalarType.INT32*/ },
+            { no: 2, name: "racers", kind: "message", repeat: 2 /*RepeatType.UNPACKED*/, T: () => Sensor }
+        ]);
+    }
+    create(value?: PartialMessage<RaceRequest>): RaceRequest {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        message.distance = 0;
+        message.racers = [];
+        if (value !== undefined)
+            reflectionMergePartial<RaceRequest>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: RaceRequest): RaceRequest {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* int32 distance */ 1:
+                    message.distance = reader.int32();
+                    break;
+                case /* repeated sensor.Sensor racers */ 2:
+                    message.racers.push(Sensor.internalBinaryRead(reader, reader.uint32(), options));
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: RaceRequest, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* int32 distance = 1; */
+        if (message.distance !== 0)
+            writer.tag(1, WireType.Varint).int32(message.distance);
+        /* repeated sensor.Sensor racers = 2; */
+        for (let i = 0; i < message.racers.length; i++)
+            Sensor.internalBinaryWrite(message.racers[i], writer.tag(2, WireType.LengthDelimited).fork(), options).join();
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
 /**
- * @generated ServiceType for protobuf service sensor.Sensor
+ * @generated MessageType for protobuf message sensor.RaceRequest
  */
-export const Sensor = new ServiceType("sensor.Sensor", [
+export const RaceRequest = new RaceRequest$Type();
+// @generated message type with reflection information, may provide speed optimized methods
+class RaceResponse$Type extends MessageType<RaceResponse> {
+    constructor() {
+        super("sensor.RaceResponse", [
+            { no: 1, name: "winner", kind: "message", T: () => Sensor }
+        ]);
+    }
+    create(value?: PartialMessage<RaceResponse>): RaceResponse {
+        const message = globalThis.Object.create((this.messagePrototype!));
+        if (value !== undefined)
+            reflectionMergePartial<RaceResponse>(this, message, value);
+        return message;
+    }
+    internalBinaryRead(reader: IBinaryReader, length: number, options: BinaryReadOptions, target?: RaceResponse): RaceResponse {
+        let message = target ?? this.create(), end = reader.pos + length;
+        while (reader.pos < end) {
+            let [fieldNo, wireType] = reader.tag();
+            switch (fieldNo) {
+                case /* sensor.Sensor winner */ 1:
+                    message.winner = Sensor.internalBinaryRead(reader, reader.uint32(), options, message.winner);
+                    break;
+                default:
+                    let u = options.readUnknownField;
+                    if (u === "throw")
+                        throw new globalThis.Error(`Unknown field ${fieldNo} (wire type ${wireType}) for ${this.typeName}`);
+                    let d = reader.skip(wireType);
+                    if (u !== false)
+                        (u === true ? UnknownFieldHandler.onRead : u)(this.typeName, message, fieldNo, wireType, d);
+            }
+        }
+        return message;
+    }
+    internalBinaryWrite(message: RaceResponse, writer: IBinaryWriter, options: BinaryWriteOptions): IBinaryWriter {
+        /* sensor.Sensor winner = 1; */
+        if (message.winner)
+            Sensor.internalBinaryWrite(message.winner, writer.tag(1, WireType.LengthDelimited).fork(), options).join();
+        let u = options.writeUnknownFields;
+        if (u !== false)
+            (u == true ? UnknownFieldHandler.onWrite : u)(this.typeName, message, writer);
+        return writer;
+    }
+}
+/**
+ * @generated MessageType for protobuf message sensor.RaceResponse
+ */
+export const RaceResponse = new RaceResponse$Type();
+/**
+ * @generated ServiceType for protobuf service sensor.AllezCadence
+ */
+export const AllezCadence = new ServiceType("sensor.AllezCadence", [
     { name: "StartScan", options: {}, I: SensorScanRequest, O: SensorScanResponse },
     { name: "SensorConnect", options: {}, I: SensorConnectRequest, O: SensorConnectResponse },
     { name: "SensorDisconnect", options: {}, I: SensorConnectRequest, O: SensorConnectResponse },
     { name: "SetCircumference", options: {}, I: SetCircumferenceRequest, O: SetCircumferenceResponse },
+    { name: "SetSensorName", options: {}, I: SetSensorNameRequest, O: SetSensorNameResponse },
     { name: "EventSubscription", serverStreaming: true, options: {}, I: EventSubscriptionRequest, O: EventSubscriptionResponse },
-    { name: "StopSubscription", options: {}, I: StopSubscriptionRequest, O: StopSubscriptionResponse }
+    { name: "StopSubscription", options: {}, I: StopSubscriptionRequest, O: StopSubscriptionResponse },
+    { name: "WatchRace", serverStreaming: true, options: {}, I: RaceRequest, O: RaceResponse }
 ]);

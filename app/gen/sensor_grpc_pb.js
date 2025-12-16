@@ -26,6 +26,28 @@ function deserialize_sensor_EventSubscriptionResponse(buffer_arg) {
   return sensor_pb.EventSubscriptionResponse.deserializeBinary(new Uint8Array(buffer_arg));
 }
 
+function serialize_sensor_RaceRequest(arg) {
+  if (!(arg instanceof sensor_pb.RaceRequest)) {
+    throw new Error('Expected argument of type sensor.RaceRequest');
+  }
+  return Buffer.from(arg.serializeBinary());
+}
+
+function deserialize_sensor_RaceRequest(buffer_arg) {
+  return sensor_pb.RaceRequest.deserializeBinary(new Uint8Array(buffer_arg));
+}
+
+function serialize_sensor_RaceResponse(arg) {
+  if (!(arg instanceof sensor_pb.RaceResponse)) {
+    throw new Error('Expected argument of type sensor.RaceResponse');
+  }
+  return Buffer.from(arg.serializeBinary());
+}
+
+function deserialize_sensor_RaceResponse(buffer_arg) {
+  return sensor_pb.RaceResponse.deserializeBinary(new Uint8Array(buffer_arg));
+}
+
 function serialize_sensor_SensorConnectRequest(arg) {
   if (!(arg instanceof sensor_pb.SensorConnectRequest)) {
     throw new Error('Expected argument of type sensor.SensorConnectRequest');
@@ -92,6 +114,28 @@ function deserialize_sensor_SetCircumferenceResponse(buffer_arg) {
   return sensor_pb.SetCircumferenceResponse.deserializeBinary(new Uint8Array(buffer_arg));
 }
 
+function serialize_sensor_SetSensorNameRequest(arg) {
+  if (!(arg instanceof sensor_pb.SetSensorNameRequest)) {
+    throw new Error('Expected argument of type sensor.SetSensorNameRequest');
+  }
+  return Buffer.from(arg.serializeBinary());
+}
+
+function deserialize_sensor_SetSensorNameRequest(buffer_arg) {
+  return sensor_pb.SetSensorNameRequest.deserializeBinary(new Uint8Array(buffer_arg));
+}
+
+function serialize_sensor_SetSensorNameResponse(arg) {
+  if (!(arg instanceof sensor_pb.SetSensorNameResponse)) {
+    throw new Error('Expected argument of type sensor.SetSensorNameResponse');
+  }
+  return Buffer.from(arg.serializeBinary());
+}
+
+function deserialize_sensor_SetSensorNameResponse(buffer_arg) {
+  return sensor_pb.SetSensorNameResponse.deserializeBinary(new Uint8Array(buffer_arg));
+}
+
 function serialize_sensor_StopSubscriptionRequest(arg) {
   if (!(arg instanceof sensor_pb.StopSubscriptionRequest)) {
     throw new Error('Expected argument of type sensor.StopSubscriptionRequest');
@@ -115,9 +159,9 @@ function deserialize_sensor_StopSubscriptionResponse(buffer_arg) {
 }
 
 
-var SensorService = exports.SensorService = {
+var AllezCadenceService = exports.AllezCadenceService = {
   startScan: {
-    path: '/sensor.Sensor/StartScan',
+    path: '/sensor.AllezCadence/StartScan',
     requestStream: false,
     responseStream: false,
     requestType: sensor_pb.SensorScanRequest,
@@ -128,7 +172,7 @@ var SensorService = exports.SensorService = {
     responseDeserialize: deserialize_sensor_SensorScanResponse,
   },
   sensorConnect: {
-    path: '/sensor.Sensor/SensorConnect',
+    path: '/sensor.AllezCadence/SensorConnect',
     requestStream: false,
     responseStream: false,
     requestType: sensor_pb.SensorConnectRequest,
@@ -139,7 +183,7 @@ var SensorService = exports.SensorService = {
     responseDeserialize: deserialize_sensor_SensorConnectResponse,
   },
   sensorDisconnect: {
-    path: '/sensor.Sensor/SensorDisconnect',
+    path: '/sensor.AllezCadence/SensorDisconnect',
     requestStream: false,
     responseStream: false,
     requestType: sensor_pb.SensorConnectRequest,
@@ -150,7 +194,7 @@ var SensorService = exports.SensorService = {
     responseDeserialize: deserialize_sensor_SensorConnectResponse,
   },
   setCircumference: {
-    path: '/sensor.Sensor/SetCircumference',
+    path: '/sensor.AllezCadence/SetCircumference',
     requestStream: false,
     responseStream: false,
     requestType: sensor_pb.SetCircumferenceRequest,
@@ -160,8 +204,19 @@ var SensorService = exports.SensorService = {
     responseSerialize: serialize_sensor_SetCircumferenceResponse,
     responseDeserialize: deserialize_sensor_SetCircumferenceResponse,
   },
+  setSensorName: {
+    path: '/sensor.AllezCadence/SetSensorName',
+    requestStream: false,
+    responseStream: false,
+    requestType: sensor_pb.SetSensorNameRequest,
+    responseType: sensor_pb.SetSensorNameResponse,
+    requestSerialize: serialize_sensor_SetSensorNameRequest,
+    requestDeserialize: deserialize_sensor_SetSensorNameRequest,
+    responseSerialize: serialize_sensor_SetSensorNameResponse,
+    responseDeserialize: deserialize_sensor_SetSensorNameResponse,
+  },
   eventSubscription: {
-    path: '/sensor.Sensor/EventSubscription',
+    path: '/sensor.AllezCadence/EventSubscription',
     requestStream: false,
     responseStream: true,
     requestType: sensor_pb.EventSubscriptionRequest,
@@ -172,7 +227,7 @@ var SensorService = exports.SensorService = {
     responseDeserialize: deserialize_sensor_EventSubscriptionResponse,
   },
   stopSubscription: {
-    path: '/sensor.Sensor/StopSubscription',
+    path: '/sensor.AllezCadence/StopSubscription',
     requestStream: false,
     responseStream: false,
     requestType: sensor_pb.StopSubscriptionRequest,
@@ -182,6 +237,17 @@ var SensorService = exports.SensorService = {
     responseSerialize: serialize_sensor_StopSubscriptionResponse,
     responseDeserialize: deserialize_sensor_StopSubscriptionResponse,
   },
+  watchRace: {
+    path: '/sensor.AllezCadence/WatchRace',
+    requestStream: false,
+    responseStream: true,
+    requestType: sensor_pb.RaceRequest,
+    responseType: sensor_pb.RaceResponse,
+    requestSerialize: serialize_sensor_RaceRequest,
+    requestDeserialize: deserialize_sensor_RaceRequest,
+    responseSerialize: serialize_sensor_RaceResponse,
+    responseDeserialize: deserialize_sensor_RaceResponse,
+  },
 };
 
-exports.SensorClient = grpc.makeGenericClientConstructor(SensorService, 'Sensor');
+exports.AllezCadenceClient = grpc.makeGenericClientConstructor(AllezCadenceService, 'AllezCadence');
