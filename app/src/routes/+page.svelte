@@ -3,8 +3,7 @@
   import Button from "$lib/components/ui/button/button.svelte";
   import type { Sensor, SpeedAndDistanceEvent } from "../../gen/sensor";
   import { source } from "sveltekit-sse";
-
-  const TARGET_DISTANCE = 100;
+  import type { Source } from "sveltekit-sse";
 
   let sensors: Sensor[] = $state([]);
   let loading = $state(false);
@@ -13,19 +12,10 @@
   let connectingAddress: string = $state("");
   let disconnectingAddress: string = $state("");
   let isSubscribed = $state(false);
-  let isRacing = $state(false);
+  let isWatchingRace = $state(true);
 
-  let eventStream: any = $state(undefined);
+  let eventSource: Source | undefined = $state(undefined);
   let eventData: SpeedAndDistanceEvent[] = $state([]);
-
-  $effect(() => {
-    if ($eventStream) {
-      const parsed = JSON.parse($eventStream) as {
-        events: SpeedAndDistanceEvent[];
-      };
-      eventData = parsed.events;
-    }
-  });
 
   async function handleScan() {
     loading = true;
@@ -86,58 +76,33 @@
 
   async function handleSubscribe() {
     isSubscribed = true;
-    eventStream = source("/api/event_stream").select("event");
+
+    eventSource = source("/api/event_stream");
+    const eventStream = eventSource.select("events");
+
+    eventStream.subscribe((data) => {
+      try {
+        const parsed = JSON.parse(data) as {
+          events: SpeedAndDistanceEvent[];
+        };
+        eventData = parsed.events;
+      } catch (e) {
+        console.error("Error parsing event data", e);
+      }
+    });
   }
 
   async function handleUnsubscribe() {
-    try {
-      const response = await fetch("/api/stop_stream", {
-        method: "POST",
-      });
-      const data = await response.json();
-      if (data.success) {
-        console.log("Stopped subscription");
-        isSubscribed = false;
-        eventStream = undefined;
-      }
-      console.log("Stop subscription response", data);
-    } catch (e) {
-      console.log("Error stopping subscription", e);
+    if (eventSource) {
+      eventSource.close();
     }
+    console.log("Stopped subscription");
+    isSubscribed = false;
+    eventSource = undefined;
   }
 
-  async function handleRaceStart() {
-    try {
-      const data = await fetch("/api/race_start", {
-        method: "POST",
-        body: JSON.stringify({
-          distance: TARGET_DISTANCE,
-          racers: sensors.map((s) => ({ name: s.name, address: s.address })),
-        }),
-      });
-      if (!data.ok) {
-        throw new Error("Failed to start race");
-      } else {
-        isRacing = true;
-      }
-    } catch (e) {
-      console.log("Error starting race", e);
-    }
-  }
-
-  async function handleRaceEnd() {
-    try {
-      const data = await fetch("/api/race_end", {
-        method: "POST",
-      });
-      if (!data.ok) {
-        throw new Error("Failed to end race");
-      } else {
-        isRacing = false;
-      }
-    } catch (e) {
-      console.log("Error ending race", e);
-    }
+  async function handleWatchRace() {
+    isWatchingRace = true;
   }
 </script>
 

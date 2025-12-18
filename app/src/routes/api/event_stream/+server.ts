@@ -1,8 +1,6 @@
 import { createSensorClient } from "$lib/grpc/sensorClient";
 import { produce } from "sveltekit-sse";
 
-
-
 export const POST = async () => {
   const client = createSensorClient();
   const stream = client.eventSubscription({});
@@ -15,6 +13,11 @@ export const POST = async () => {
       }
     } catch (e) {
       console.log("Error", e);
+    }
+  }, {
+    stop() {
+      client.stopSubscription({})
+      console.log("Stopped, and closed stream");
     }
   })
 };
