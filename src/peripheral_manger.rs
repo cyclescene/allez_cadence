@@ -26,39 +26,39 @@ impl PeripheralManager {
     }
 
     pub async fn store(&self, peripheral: PeripheralWithName) {
-        let address = peripheral.peripheral.address().to_string();
+        let id = peripheral.peripheral.id().to_string();
         let mut map = self.connected.lock().await;
-        map.insert(address, peripheral.clone());
+        map.insert(id, peripheral.clone());
     }
 
-    pub async fn set_sensor_name(&self, address: &str, name: &str) {
+    pub async fn set_sensor_name(&self, id: &str, name: &str) {
         let mut map = self.connected.lock().await;
-        if let Some(peripheral) = map.get_mut(address) {
+        if let Some(peripheral) = map.get_mut(id) {
             peripheral.name = name.to_string();
         }
     }
 
-    pub async fn get(&self, address: &str) -> Option<PeripheralWithName> {
+    pub async fn get(&self, id: &str) -> Option<PeripheralWithName> {
         let map = self.connected.lock().await;
-        map.get(address).cloned()
+        map.get(id).cloned()
     }
 
-    pub async fn _get_all_addresses(&self) -> Vec<String> {
+    pub async fn _get_all_ids(&self) -> Vec<String> {
         let map = self.connected.lock().await;
         map.keys().cloned().collect()
     }
 
-    pub async fn remove(&self, address: &str) {
+    pub async fn remove(&self, id: &str) {
         let mut map = self.connected.lock().await;
-        map.remove(address);
+        map.remove(id);
     }
 
     // disconnect_all disconnects all connected peripherals.
     // it iterates over the connected peripherals and disconnects each one.
     pub async fn disconnect_all(&self) {
         let mut map = self.connected.lock().await;
-        for (address, peripheral) in map.drain() {
-            log::info!("Disconnecting from {:?}", address);
+        for (id, peripheral) in map.drain() {
+            log::info!("Disconnecting from {:?}", id);
             let _ = peripheral.peripheral.disconnect().await.unwrap();
         }
     }

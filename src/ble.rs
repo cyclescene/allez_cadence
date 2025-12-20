@@ -1,4 +1,4 @@
-use btleplug::api::{BDAddr, CharPropFlags};
+use btleplug::api::CharPropFlags;
 use futures::StreamExt;
 use std::time::Duration;
 use tokio::time;
@@ -46,7 +46,7 @@ pub async fn scan_for_sensors() -> anyhow::Result<Vec<Sensor>> {
             for peripheral in peripherals {
                 // Make sue we can access the peripheral properties
                 let properties = peripheral.properties().await?.unwrap();
-                let address = properties.address;
+                let sensor_id = peripheral.id().to_string();
                 let name = properties.local_name.unwrap();
                 let services = properties.services;
 
@@ -56,10 +56,10 @@ pub async fn scan_for_sensors() -> anyhow::Result<Vec<Sensor>> {
                     continue;
                 }
 
-                log::info!("Peripheral {:?} - {:?} added", name, address);
+                log::info!("Peripheral {:?} - {:?} added", name, sensor_id);
 
                 discovered_sensors.push(Sensor {
-                    address: address.to_string(),
+                    id: sensor_id,
                     name: name,
                 });
             }
@@ -71,19 +71,18 @@ pub async fn scan_for_sensors() -> anyhow::Result<Vec<Sensor>> {
 }
 
 // utility function to get a peripheral by its address and avoid all the boilerplate code.
-pub async fn get_peripheral_by_address(
-    address: &str,
+pub async fn get_peripheral_by_id(
+    sensor_id: &str,
 ) -> anyhow::Result<btleplug::platform::Peripheral> {
     let manager = Manager::new().await?;
     let adapter_list = manager.adapters().await?;
 
     for adapter in adapter_list.iter() {
-        let sensor_address = BDAddr::from_str_delim(address).unwrap();
-        log::info!("Connecting to {:?}", sensor_address);
         let peripherals = adapter.peripherals().await?;
         for peripheral in peripherals {
-            let address = peripheral.properties().await?.unwrap().address;
-            if address.eq(&sensor_address) {
+            log::info!("Peripheral {:?}", peripheral.id());
+            if peripheral.id().to_string().eq(sensor_id) {
+                log::info!("Connecting to {:?}", sensor_id);
                 return Ok(peripheral);
             }
         }
@@ -94,14 +93,14 @@ pub async fn get_peripheral_by_address(
 
 // connect_to_sensor connects to a sensor and returns a Peripheral. It also starts the subscription.
 pub async fn connect_to_sensor(sensor: &Sensor) -> anyhow::Result<()> {
-    log::info!("Connecting to {:?}", sensor.address);
-    let address = &sensor.address;
-    let peripheral = get_peripheral_by_address(address).await?;
+    log::info!("Connecting to {:?}", sensor.id);
+    let sensor_id = &sensor.id;
+    let peripheral = get_peripheral_by_id(&sensor_id).await?;
 
     for i in 0..10 {
         match peripheral.connect().await {
             Ok(_) => {
-                log::info!("Connected to {:?} successfully", sensor.address);
+                log::info!("Connected to {:?} successfully", sensor.id);
                 break;
             }
             Err(err) => {
@@ -122,14 +121,14 @@ pub async fn connect_to_sensor(sensor: &Sensor) -> anyhow::Result<()> {
 
     time::sleep(Duration::from_millis(1000)).await;
 
-    let address = address.to_string();
+    let sensor_id = sensor.id.to_string();
     tokio::spawn(async move {
-        match start_subscription(&address).await {
+        match start_subscription(&sensor_id).await {
             Ok(_) => {
-                log::info!("Started subscription for {:?}", address);
+                log::info!("Started subscription for {:?}", sensor_id);
             }
             Err(err) => {
-                log::error!("Error starting subscription: {:?} for {:?}", err, address);
+                log::error!("Error starting subscription: {:?} for {:?}", err, sensor_id);
             }
         }
     });
@@ -140,16 +139,16 @@ pub async fn connect_to_sensor(sensor: &Sensor) -> anyhow::Result<()> {
 // disconnect_from_sensor disconnects from a sensor and returns a boolean indicating whether the disconnection was successful.
 // disconnects from the sensor and removes it from the PERIPHERAL_MANAGER.
 pub async fn disconnect_from_sensor(sensor: &Sensor) -> anyhow::Result<bool> {
-    log::info!("Disconnecting from {:?}", sensor.address);
-    let address = &sensor.address;
-    let Some(p) = PERIPHERAL_MANAGER.get(address).await else {
+    log::info!("Disconnecting from {:?}", sensor.id);
+    let sensor_id = &sensor.id;
+    let Some(p) = PERIPHERAL_MANAGER.get(sensor_id).await else {
         log::error!("Peripheral not found");
         return Err(anyhow::anyhow!("Peripheral not found"));
     };
     for i in 0..10 {
         match p.peripheral.disconnect().await {
             Ok(_) => {
-                log::info!("Disconnected from {:?} successfully", address);
+                log::info!("Disconnected from {:?} successfully", sensor_id);
                 return Ok(true);
             }
             Err(err) => {
@@ -164,14 +163,14 @@ pub async fn disconnect_from_sensor(sensor: &Sensor) -> anyhow::Result<bool> {
     Err(anyhow::anyhow!("Peripheral not found"))
 }
 
-async fn start_subscription(address: &str) -> anyhow::Result<()> {
-    log::info!("Starting subscription for {:?}", address);
-    let p = PERIPHERAL_MANAGER.get(address).await.unwrap();
+async fn start_subscription(id: &str) -> anyhow::Result<()> {
+    log::info!("Starting subscription for {:?}", id);
+    let p = PERIPHERAL_MANAGER.get(id).await.unwrap();
 
     for i in 0..10 {
         match p.peripheral.discover_services().await {
             Ok(_) => {
-                log::info!("Discovered services for {:?} successfully", address);
+                log::info!("Discovered services for {:?} successfully", id);
                 time::sleep(Duration::from_millis(500)).await;
                 break;
             }
@@ -195,10 +194,10 @@ async fn start_subscription(address: &str) -> anyhow::Result<()> {
                 Ok(notification_stream) => {
                     let mut notification_stream = notification_stream;
                     log::info!("Receiving notifications...");
-                    MEASUREMENT_TRACKER.store(&address.to_string()).await;
+                    MEASUREMENT_TRACKER.store(&id.to_string()).await;
                     while let Some(data) = notification_stream.next().await {
                         MEASUREMENT_TRACKER
-                            .calculate_speed_and_update(address, &data)
+                            .calculate_speed_and_update(&id.to_string(), &data)
                             .await;
                     }
                 }
@@ -215,10 +214,10 @@ async fn start_subscription(address: &str) -> anyhow::Result<()> {
 // _stop_subscription stops the subscription for a given address.
 // good logically but being idle for too long causes a zombie connection.
 // instead we will keep the subscription running for as long as possible.
-pub async fn stop_subscription(address: &str) -> anyhow::Result<()> {
-    log::info!("Stopping subscription for {:?}", address);
+pub async fn stop_subscription(id: &str) -> anyhow::Result<()> {
+    log::info!("Stopping subscription for {:?}", id);
     let p = PERIPHERAL_MANAGER
-        .get(address)
+        .get(id)
         .await
         .ok_or_else(|| anyhow::anyhow!("Peripheral not found"))?;
     let is_connected = p.peripheral.is_connected().await?;
@@ -273,9 +272,9 @@ pub async fn _stream_notify() -> anyhow::Result<()> {
         } else {
             for peripheral in peripherals {
                 let props = peripheral.properties().await?.unwrap();
-                let address = props.address;
                 let name = props.local_name.unwrap();
                 let services = props.services;
+                let id = peripheral.id().to_string();
 
                 if !services.contains(&CADENCE_SERVICE_UUID) {
                     continue;
@@ -284,14 +283,14 @@ pub async fn _stream_notify() -> anyhow::Result<()> {
                 log::info!(
                     "Cadence Sensor found: Name {:?} - Address {:?} added",
                     name,
-                    address
+                    id
                 );
 
                 // Connect to the peripheral
                 for i in 0..10 {
                     match peripheral.connect().await {
                         Ok(_) => {
-                            log::info!("Connected to {:?} successfully", address);
+                            log::info!("Connected to {:?} successfully", id);
                             time::sleep(Duration::from_millis(500)).await;
                             break;
                         }
@@ -306,11 +305,11 @@ pub async fn _stream_notify() -> anyhow::Result<()> {
                 let is_connected = peripheral.is_connected().await?;
 
                 if is_connected {
-                    log::info!("Connected to {:?} successfully", address);
+                    log::info!("Connected to {:?} successfully", id);
                     for i in 0..10 {
                         match peripheral.discover_services().await {
                             Ok(_) => {
-                                log::info!("Discovered services for {:?} successfully", address);
+                                log::info!("Discovered services for {:?} successfully", id);
                                 time::sleep(Duration::from_millis(500)).await;
                                 break;
                             }
@@ -333,10 +332,10 @@ pub async fn _stream_notify() -> anyhow::Result<()> {
                                 peripheral.notifications().await?.take(50);
 
                             log::info!("Receiving notifications...");
-                            MEASUREMENT_TRACKER.store(&address.to_string()).await;
+                            MEASUREMENT_TRACKER.store(&id.to_string()).await;
                             while let Some(data) = notification_stream.next().await {
                                 match MEASUREMENT_TRACKER
-                                    .calculate_speed_and_update(&address.to_string(), &data)
+                                    .calculate_speed_and_update(&id.to_string(), &data)
                                     .await
                                 {
                                     Some(speed_kmh) => {

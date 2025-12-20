@@ -4,7 +4,7 @@ package sensor;
 message SensorScanRequest {}
 
 message Sensor {
-  string address = 1;
+  string id = 1;
   string name = 2;
 }
 
@@ -21,7 +21,7 @@ message SensorConnectResponse {
 }
 
 message SetCircumferenceRequest {
-  string address = 1;
+  string id = 1;
   float circumference = 2;
 }
 
@@ -30,7 +30,7 @@ message SetCircumferenceResponse {
 }
 
 message SetSensorNameRequest {
-  string address = 1;
+  string id = 1;
   string name = 2;
 }
 
@@ -39,9 +39,10 @@ message SetSensorNameResponse {
 }
 
 message SpeedAndDistanceEvent {
-  string address = 1;
+  string id = 1;
   double speed = 2;
   double distance = 3;
+  optional double progess = 4;
 }
 
 message EventSubscriptionRequest {}
@@ -59,8 +60,10 @@ message RaceRequest {
   int32 distance = 1;
   repeated Sensor racers = 2;
 }
+
+
 message RaceResponse {
-  Sensor winner = 1;
+  optional Sensor winner = 2;
 }
 
 service AllezCadence {

@@ -22,7 +22,7 @@ pub mod sensor {
 }
 
 static STOP_SUBSCRIPTION: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-static RACE_STARTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+pub static RACE_STARTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 lazy_static! {
     pub static ref MEASUREMENT_UPDATED: broadcast::Sender<()> = {
         let (tx, _) = broadcast::channel(20);
@@ -73,10 +73,10 @@ impl AllezCadence for AllezCadenceService {
     ) -> Result<Response<SensorConnectResponse>, Status> {
         let request = request.into_inner();
         let sensor = request.sensor.unwrap();
-        log::info!("Connecting to sensor {:?}", sensor.address);
+        log::info!("Connecting to sensor {:?}", sensor.id);
         match ble::connect_to_sensor(&sensor).await {
             Ok(_) => {
-                log::info!("Connected to sensor {:?}", sensor.address);
+                log::info!("Connected to sensor {:?}", sensor.id);
                 let response = SensorConnectResponse { success: true };
                 Ok(Response::new(response))
             }
@@ -94,14 +94,14 @@ impl AllezCadence for AllezCadenceService {
     ) -> Result<Response<SensorConnectResponse>, Status> {
         let request = request.into_inner();
         let sensor = request.sensor.unwrap();
-        log::info!("Disconnecting from sensor {:?}", sensor.address);
-        match ble::stop_subscription(&sensor.address).await {
+        log::info!("Disconnecting from sensor {:?}", sensor.id);
+        match ble::stop_subscription(&sensor.id).await {
             Ok(_) => {
-                log::info!("Stopped subscription for {:?}", sensor.address);
+                log::info!("Stopped subscription for {:?}", sensor.id);
                 match ble::disconnect_from_sensor(&sensor).await {
                     Ok(_) => {
-                        log::info!("Disconnected from sensor {:?}", sensor.address);
-                        PERIPHERAL_MANAGER.remove(&sensor.address).await;
+                        log::info!("Disconnected from sensor {:?}", sensor.id);
+                        PERIPHERAL_MANAGER.remove(&sensor.id).await;
                         Ok(Response::new(SensorConnectResponse { success: true }))
                     }
                     Err(e) => {
@@ -111,11 +111,7 @@ impl AllezCadence for AllezCadenceService {
                 }
             }
             Err(e) => {
-                log::error!(
-                    "Error stopping subscription: {:?} for {:?}",
-                    e,
-                    sensor.address
-                );
+                log::error!("Error stopping subscription: {:?} for {:?}", e, sensor.id);
                 Ok(Response::new(SensorConnectResponse { success: false }))
             }
         }
@@ -126,10 +122,10 @@ impl AllezCadence for AllezCadenceService {
         request: Request<SetSensorNameRequest>,
     ) -> Result<Response<SetSensorNameResponse>, Status> {
         let request = request.into_inner();
-        let address = request.address;
+        let id = request.id;
         let name = request.name;
-        log::info!("Setting name for {:?} to {:?}", address, name);
-        PERIPHERAL_MANAGER.set_sensor_name(&address, &name).await;
+        log::info!("Setting name for {:?} to {:?}", id, name);
+        PERIPHERAL_MANAGER.set_sensor_name(&id, &name).await;
         Ok(Response::new(SetSensorNameResponse { success: true }))
     }
 
@@ -139,15 +135,15 @@ impl AllezCadence for AllezCadenceService {
         request: Request<SetCircumferenceRequest>,
     ) -> Result<Response<SetCircumferenceResponse>, Status> {
         let request = request.into_inner();
-        let address = request.address;
+        let id = request.id;
         let circumference = request.circumference;
         log::info!(
             "Setting circumference for {:?} to {:.2} meters",
-            address,
+            id,
             circumference
         );
         MEASUREMENT_TRACKER
-            .update_circumference(&address, circumference as f64)
+            .update_circumference(&id, circumference as f64)
             .await;
 
         Ok(Response::new(SetCircumferenceResponse { success: true }))
@@ -164,6 +160,7 @@ impl AllezCadence for AllezCadenceService {
         let stream = ReceiverStream::new(rx);
 
         let mut mrx = MEASUREMENT_UPDATED.subscribe();
+        MEASUREMENT_TRACKER.reset_all_distances().await;
 
         tokio::spawn(async move {
             loop {
@@ -219,37 +216,40 @@ impl AllezCadence for AllezCadenceService {
         tokio::spawn(async move {
             loop {
                 // get winning address
-                let Ok(winner_addr) = wrx.recv().await else {
+                let Ok(winner_id) = wrx.recv().await else {
                     log::error!("Race ended but no winner found");
+                    RACE_STARTED.store(false, std::sync::atomic::Ordering::SeqCst);
                     break;
                 };
                 // check if they are a racer
-                if !racers.iter().any(|r| r.address == winner_addr) {
+                if !racers.iter().any(|r| r.id == winner_id) {
                     // if not then continue
                     continue;
                 } else {
-                    let winner = PERIPHERAL_MANAGER.get(&winner_addr).await.unwrap();
+                    let winner = PERIPHERAL_MANAGER.get(&winner_id).await.unwrap();
                     let _ = tx
                         .send(Ok(RaceResponse {
                             winner: Some(Sensor {
-                                address: winner_addr,
+                                id: winner_id,
                                 name: winner.name,
                             }),
                         }))
                         .await;
+                    RACE_STARTED.store(false, std::sync::atomic::Ordering::SeqCst);
                     break;
                 }
             }
         });
-        RACE_STARTED.store(false, std::sync::atomic::Ordering::SeqCst);
         Ok(Response::new(Box::pin(stream)))
     }
 }
 
 // start_server starts the server and listens on port 50051.
 pub async fn start_server() -> Result<(), anyhow::Error> {
-    log::info!("Starting server on 127.0.0.1:50051...");
-    let addr = "127.0.0.1:50051".parse()?;
+    let port = std::env::var("SERVER_PORT").unwrap_or_else(|_| "50051".to_string());
+    let addr = format!("127.0.0.1:{}", port).parse()?;
+
+    log::info!("Starting server on {}...", addr);
 
     let sensor_service = AllezCadenceService::default();
 

@@ -8,8 +8,8 @@ struct Config {
     sensors: HashMap<String, f64>,
 }
 
-pub async fn set_circumference(address: &str, circumference: f64) -> anyhow::Result<()> {
-    write_config_file(address, circumference).await
+pub async fn set_circumference(id: &str, circumference: f64) -> anyhow::Result<()> {
+    write_config_file(id, circumference).await
 }
 
 pub fn setup_config() {
@@ -47,7 +47,7 @@ pub async fn setup_config_file() -> anyhow::Result<()> {
     Ok(())
 }
 
-async fn write_config_file(address: &str, circumference: f64) -> anyhow::Result<()> {
+async fn write_config_file(id: &str, circumference: f64) -> anyhow::Result<()> {
     let config_file_path = env::current_dir()?.join("config").join("config.toml");
     let mut config = if config_file_path.exists() {
         let content = std::fs::read_to_string(&config_file_path)?;
@@ -56,7 +56,7 @@ async fn write_config_file(address: &str, circumference: f64) -> anyhow::Result<
         Config::default()
     };
 
-    config.sensors.insert(address.to_string(), circumference);
+    config.sensors.insert(id.to_string(), circumference);
 
     let toml_string = toml::to_string_pretty(&config)?;
     std::fs::write(config_file_path, toml_string)?;

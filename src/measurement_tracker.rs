@@ -1,6 +1,6 @@
 use crate::{
     config::set_circumference,
-    grpc::{MEASUREMENT_UPDATED, RACE_WINNER},
+    grpc::{MEASUREMENT_UPDATED, RACE_STARTED, RACE_WINNER},
     sensor::SpeedAndDistanceEvent,
 };
 use btleplug::api::ValueNotification;
@@ -22,6 +22,7 @@ pub struct SensorMeasurement {
     pub speed: f64,
     pub circumference: f64,
     pub cumulative_distance: f64,
+    pub progess: f64,
 }
 
 pub struct MeasurementTracker {
@@ -37,19 +38,20 @@ impl MeasurementTracker {
         }
     }
 
-    pub async fn store(&self, address: &str) {
+    pub async fn store(&self, id: &str) {
         let mut measurements = self.measurements.lock().await;
         measurements.insert(
-            address.to_string(),
+            id.to_string(),
             SensorMeasurement {
                 last_event: LastEvent::default(),
                 speed: 0.0,
                 circumference: FALLBACK_CIRCUMFERENCE,
                 cumulative_distance: 0.0,
+                progess: 0.0,
             },
         );
 
-        if let Err(e) = set_circumference(address, FALLBACK_CIRCUMFERENCE).await {
+        if let Err(e) = set_circumference(id, FALLBACK_CIRCUMFERENCE).await {
             log::error!("Failed to set circumference: {:?}", e);
         }
     }
@@ -59,43 +61,85 @@ impl MeasurementTracker {
         *target_distance = distance;
     }
 
-    pub async fn update_circumference(&self, address: &str, circumference: f64) {
+    pub async fn update_circumference(&self, id: &str, circumference: f64) {
         let mut measurements = self.measurements.lock().await;
-        if let Some(data) = measurements.get_mut(address) {
+        if let Some(data) = measurements.get_mut(id) {
             data.circumference = circumference;
         }
 
-        if let Err(e) = set_circumference(address, FALLBACK_CIRCUMFERENCE).await {
+        if let Err(e) = set_circumference(id, FALLBACK_CIRCUMFERENCE).await {
             log::error!("Failed to set circumference: {:?}", e);
         }
     }
 
-    pub async fn update(&self, address: &str, latest_measurement: SensorMeasurement) {
+    pub async fn update(
+        &self,
+        id: &str,
+        latest_cumulative_wheel_revolutions: u32,
+        latest_wheel_time_event: u16,
+        latest_speed: f64,
+        latest_distance: f64,
+    ) {
         let mut measurements = self.measurements.lock().await;
         let target_distance = self.target_distance.lock().await;
 
-        if latest_measurement.cumulative_distance >= *target_distance {
-            log::info!("Race ended");
-            let _ = RACE_WINNER.send(address.to_string());
+        let circumference = measurements.get(id).unwrap().circumference;
+        let progess = latest_distance / *target_distance;
+
+        if progess >= 1.0 {
+            let _ = RACE_WINNER.send(id.to_string());
         }
 
-        measurements.insert(address.to_string(), latest_measurement);
+        if RACE_STARTED.load(std::sync::atomic::Ordering::SeqCst) {
+            measurements.insert(
+                id.to_string(),
+                SensorMeasurement {
+                    last_event: LastEvent {
+                        cumulative_wheel_revolutions: latest_cumulative_wheel_revolutions,
+                        last_wheel_event_time: latest_wheel_time_event,
+                    },
+                    speed: latest_speed,
+                    circumference,
+                    cumulative_distance: latest_distance,
+                    progess,
+                },
+            );
+        } else {
+            measurements.insert(
+                id.to_string(),
+                SensorMeasurement {
+                    last_event: LastEvent {
+                        cumulative_wheel_revolutions: latest_cumulative_wheel_revolutions,
+                        last_wheel_event_time: latest_wheel_time_event,
+                    },
+                    speed: latest_speed,
+                    circumference,
+                    cumulative_distance: latest_distance,
+                    progess: 0.0,
+                },
+            );
+        }
         let _ = MEASUREMENT_UPDATED.send(());
     }
 
     pub async fn calculate_speed_and_update(
         &self,
-        address: &str,
+        id: &str,
         data: &ValueNotification,
     ) -> Option<f64> {
         let map = self.measurements.lock().await;
-        let last_measurement = map.get(address)?;
+        let last_measurement = map.get(id)?;
         let circumference = last_measurement.circumference;
         let last_distance = last_measurement.cumulative_distance;
         let last_event = LastEvent {
             cumulative_wheel_revolutions: last_measurement.last_event.cumulative_wheel_revolutions,
             last_wheel_event_time: last_measurement.last_event.last_wheel_event_time,
         };
+
+        // Check if this is the first event (baseline from initialization)
+        let is_first_event = last_measurement.last_event.cumulative_wheel_revolutions == 0
+            && last_measurement.last_event.last_wheel_event_time == 0
+            && last_distance == 0.0;
 
         drop(map);
 
@@ -113,56 +157,50 @@ impl MeasurementTracker {
 
         let cumulative_wheel_revolutions = u32::from_le_bytes(data.value[1..5].try_into().unwrap());
         let last_wheel_event_time = u16::from_le_bytes(data.value[5..7].try_into().unwrap());
+
+        // On first event, just establish the baseline and return
+        if is_first_event {
+            self.update(
+                id,
+                cumulative_wheel_revolutions,
+                last_wheel_event_time,
+                0.0,
+                0.0,
+            )
+            .await;
+            return Some(0.0);
+        }
+
         let mut time_delta = last_wheel_event_time as i32 - last_event.last_wheel_event_time as i32;
         if time_delta < 0 {
             time_delta += 65536;
         }
 
-        let revoultion_delta =
-            cumulative_wheel_revolutions - last_event.cumulative_wheel_revolutions;
+        let revoultion_delta = cumulative_wheel_revolutions as i64 - last_event.cumulative_wheel_revolutions as i64;
+        if revoultion_delta < 0 {
+            // Counter went backwards, skip this event
+            return None;
+        }
+        let revoultion_delta = revoultion_delta as u32;
 
         let distance_meters = revoultion_delta as f64 * circumference;
         let cumulative_distance = last_distance + distance_meters;
 
         let time_delta = time_delta as f64 / 1024.0;
 
-        if time_delta == 0.0 {
-            self.update(
-                address,
-                SensorMeasurement {
-                    last_event: LastEvent {
-                        cumulative_wheel_revolutions,
-                        last_wheel_event_time,
-                    },
-                    speed: 0.0,
-                    circumference,
-                    cumulative_distance,
-                },
-            )
-            .await;
-            return Some(0.0);
-        }
-
-        let speed_mps = distance_meters / time_delta;
-        let speed_kmh = speed_mps * 3.6;
-        log::info!(
-            "ADDRESS: {}\nUPDATE\nSpeed: {}\n Distance: {}",
-            address,
-            speed_kmh,
-            cumulative_distance
-        );
+        let speed_kmh = if time_delta > 0.0 {
+            let speed_mps = distance_meters / time_delta;
+            speed_mps * 3.6
+        } else {
+            0.0
+        };
 
         self.update(
-            address,
-            SensorMeasurement {
-                last_event: LastEvent {
-                    cumulative_wheel_revolutions,
-                    last_wheel_event_time,
-                },
-                speed: speed_kmh,
-                circumference,
-                cumulative_distance,
-            },
+            id,
+            cumulative_wheel_revolutions,
+            last_wheel_event_time,
+            speed_kmh,
+            cumulative_distance,
         )
         .await;
 
@@ -181,9 +219,10 @@ impl MeasurementTracker {
         measurements
             .iter()
             .map(|(a, m)| SpeedAndDistanceEvent {
-                address: a.clone(),
+                id: a.clone(),
                 speed: m.speed,
                 distance: m.cumulative_distance,
+                progess: Some(m.progess),
             })
             .collect()
     }

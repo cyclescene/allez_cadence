@@ -3,7 +3,7 @@ import { createSensorClient } from "$lib/grpc/sensorClient";
 
 type SensorConnectRequest = {
   name: string;
-  address: string;
+  id: string;
 };
 
 export const POST: RequestHandler = async ({ request }) => {
@@ -13,7 +13,7 @@ export const POST: RequestHandler = async ({ request }) => {
     const call = client.sensorConnect({
       sensor: {
         name: body.name,
-        address: body.address,
+        id: body.id,
       },
     });
     const response = await call.response;
